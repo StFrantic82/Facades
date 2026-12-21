@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Façades – table de test</title>
+<meta name="claude:search" content="Table de test jouable pour Façades, un jeu de cartes de façades de maisons numérotées de 01 à 98. Les joueurs piochent ou prennent dans l'offre commune, posent leurs cartes dans une grille de 4 sur 4 et déclenchent des effets en formant des doubles. Jeu à plusieurs sur le même écran, style rue de maisons colorées.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#DCEBEE,#16233A);--panel:light-dark(#FFFBF3,#223250);--ink:light-dark(#22262B,#F1EDE4);--mute:light-dark(#4F5A63,#B7C2D3);--line:light-dark(#D8CDB8,#3A4C6C);--pave:light-dark(#CFC6B4,#2B3447);--blue:#1E4C8F;--slot:light-dark(#ECE6DA,#2E343C);--ok:light-dark(#2F6B4F,#7CC6A0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Fredoka,sans-serif;margin:0;line-height:1.1}
+button{font:600 17px Fredoka,Inter,sans-serif;min-height:46px;padding:0 20px;border-radius:10px;border:none;background:var(--blue);box-shadow:inset 0 0 0 3px var(--blue),inset 0 0 0 5px #fff,0 3px 0 rgba(0,0,0,.25);color:#fff;cursor:pointer}
+button:hover{filter:brightness(1.1)}
+button.ghost{background:#B5643F;box-shadow:inset 0 0 0 3px #B5643F,inset 0 0 0 5px #FBE9D8,0 3px 0 rgba(0,0,0,.25);color:#fff}
+button:disabled{opacity:.4;cursor:not-allowed}
+button:focus-visible,.card:focus-visible,.slot:focus-visible{outline:3px solid #F2B705;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header[hidden]{display:none}
+.hero{text-align:center;padding:36px 16px 0;display:grid;justify-items:center;gap:14px;overflow:hidden}
+.sign{background:#1E4C8F;color:#fff;border-radius:16px;padding:12px 40px 16px;box-shadow:inset 0 0 0 5px #1E4C8F,inset 0 0 0 8px #fff,inset 0 0 0 13px #2F6B4F,0 6px 0 rgba(0,0,0,.18)}
+.sign small{display:block;font:500 16px Fredoka,sans-serif;opacity:.9}
+.sign h1{font-size:56px;letter-spacing:1px}
+.hero .by{margin:0;font-size:16px;color:var(--ink)}
+.street{display:flex;justify-content:center;--s:.52;margin-top:10px;filter:drop-shadow(0 6px 0 rgba(0,0,0,.12))}
+.pave{min-height:calc(100vh - 380px);background:var(--pave);background-image:linear-gradient(90deg,rgba(0,0,0,.06) 2px,transparent 2px),linear-gradient(rgba(0,0,0,.06) 2px,transparent 2px);background-size:46px 23px;padding:28px 16px 40px}
+.pave .in{max-width:1000px;margin:auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:20px;align-items:start}
+.pave .panel{box-shadow:0 4px 0 rgba(0,0,0,.12)}
+.home-rules{max-width:1000px;margin:20px auto 0}
+header{background:var(--blue);color:#fff;padding:18px 20px}
+header .in{max-width:1320px;margin:auto;display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between}
+header h1{font-size:34px}
+header p{margin:2px 0 0;opacity:.85;font-size:14px}
+main{max-width:1320px;margin:auto;padding:20px 16px 40px;display:grid;gap:20px}
+main.home{max-width:none;padding:0;display:block}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.status{font-size:17px;font-weight:600}
+.status b{color:var(--blue)}
+:root[data-theme=dark] .status b{color:#8DB4EE}
+.layout{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:20px}
+@media(max-width:900px){.layout{grid-template-columns:minmax(0,1fr)}}
+.grid{display:grid;grid-template-columns:repeat(4,max-content);column-gap:0;row-gap:10px;--s:.46}
+.slot{width:calc(212px*var(--s));height:calc(329px*var(--s));background:var(--slot);box-shadow:inset 0 0 0 1px var(--line)}
+.slot.off{background:transparent;box-shadow:none}
+.slot.ok{box-shadow:inset 0 0 0 3px #F2B705;background:light-dark(#FFF4CC,#4A3F12);cursor:pointer}
+.col-ok{box-shadow:inset 0 -6px 0 var(--ok),inset 0 6px 0 var(--ok)}
+.offer,.drawn{display:flex;flex-wrap:wrap;gap:10px;--s:.4;min-height:calc(329px*.4)}
+.others{display:grid;gap:14px}
+.others .grid{--s:.28}
+.pname{font-family:Fredoka,sans-serif;font-size:18px;margin-bottom:8px;display:flex;gap:8px;align-items:baseline}
+.pname small{font-family:Inter;font-size:13px;color:var(--mute)}
+.log{max-height:220px;overflow:auto;font-size:13px;color:var(--mute);margin:0;padding-left:18px}
+.setup{display:grid;gap:14px;max-width:560px}
+.setup label{display:grid;gap:4px;font-weight:600}
+select,input{font:16px Inter;min-height:44px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink)}
+.win{background:var(--ok);color:#fff;border-radius:14px;padding:20px;font-size:20px;font-family:Fredoka}
+details summary{cursor:pointer;font-weight:600}
+.rules li{margin:4px 0}
+.card{position:relative;width:calc(212px*var(--s));height:calc(329px*var(--s));border-radius:calc(10px*var(--s));overflow:hidden;flex:none;color:#222}
+.card .in{position:absolute;top:0;left:0;width:212px;height:329px;transform:scale(var(--s));transform-origin:0 0}
+.card .in>div{position:absolute}
+.card.pick{cursor:pointer}.card.pick:hover{filter:brightness(1.06)}
+.card.sel{outline:4px solid #F2B705;outline-offset:-4px}
+.aide .in{background:#FFFBF3;display:flex;flex-direction:column;color:#2A2A2A;box-shadow:inset 0 0 0 1px rgba(0,0,0,.12)}
+.aide .in>div{position:static}
+.ah{margin:8px 8px 0;border-radius:8px;padding:7px 10px;text-align:center;background:#1E4C8F;box-shadow:inset 0 0 0 3px #1E4C8F,inset 0 0 0 5px #fff;color:#fff;display:grid}
+.ah b{font:700 17px Fredoka,sans-serif}.ah span{font-size:9.5px}
+.al{flex:1;display:flex;flex-direction:column;justify-content:space-evenly;padding:4px 8px 8px}
+.ar{display:flex;align-items:center;gap:7px}.ar p{margin:0;font:600 10.5px/1.25 Inter,sans-serif}
+.ab{flex:none;width:44px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px 0;border-radius:6px;color:#fff;font:700 15px/1 Fredoka,sans-serif}
+.num{top:72px;left:72px;width:68px;height:30px;border-radius:15px;background:#F3EDE1;border:2px solid #2A2A2A;box-sizing:border-box;display:flex;align-items:center;justify-content:center;font:700 19px Fredoka,sans-serif;color:#2A2A2A}
+.plq{top:174px;width:36px;height:40px;box-sizing:border-box;background:#1E4C8F;border:3px solid #fff;display:flex;align-items:center;justify-content:center;font:700 30px Fredoka,sans-serif;color:#fff}
+.fx{bottom:0;width:106px;height:42px;box-sizing:border-box;padding:0 8px;display:flex;align-items:center;color:#fff;font:700 22px Fredoka,sans-serif}
+</style>
+<header><div class="in">
+<div><h1>Façades — table de test</h1><p>Un jeu de Johannes Goupy &amp; Matthieu Verdier · 2 à 5 joueurs · 20 min</p></div>
+<button class="ghost" id="restart" style="color:#fff;border-color:#ffffff88">Nouvelle partie</button>
+</div></header>
+<main id="app"></main>
+<script>
+{
+const WALL=['#F4D9A6','#F2B8A2','#C9DDB4','#B9D4E6','#E8C3D7','#F5E6C4','#D6CBE9','#F7C873','#BFE0D6','#E4D3C3'];
+const DOOR=['#2E5E8C','#B23A3A','#2F6B4F','#6A3E8E','#A9521F','#1F6E6E','#7A4E24','#9E2F6B','#3D4A5C','#4F6B26'];
+const ROOF=['#9A4B3A','#5A5F6B','#B5643F'];
+const CLIP=['polygon(50% 0,100% 100%,0 100%)','polygon(16% 0,84% 0,100% 100%,0 100%)','polygon(36% 0,64% 0,64% 25%,78% 25%,78% 50%,89% 50%,89% 75%,100% 75%,100% 100%,0 100%,0 75%,11% 75%,11% 50%,22% 50%,22% 25%,36% 25%)'];
+const FXC=['#1E4C8F','#B23A3A','#2F6B4F','#8A5A00','#6A3E8E'];
+const FX=['Jouez une carte de l’offre commune dans votre tableau.','Piochez une carte : vous pouvez la jouer, sinon elle va dans l’offre.','Prenez une carte de l’offre et mettez-la dans votre tableau.','Échangez 1 carte de votre tableau avec une carte de l’offre commune.','Échangez la place de 2 cartes de votre tableau.'];
+const L=n=>Math.floor(n/10),R=n=>n%10,G=d=>Math.floor(d/2);
+const pad=n=>String(n).padStart(2,'0');
+const $=id=>document.getElementById(id);
+let S=null;
+
+function cardHTML(n,cls='',attrs=''){
+  const a=L(n),b=R(n),v=(a+b)%3,sh=(a*3+b)%2===0,ab=(a*7+b)%10;
+  const wr=(a+2*b)%3===0?'20px 20px 2px 2px':'2px';
+  const P=(t,l,w,h,st='')=>`<div style="top:${t}px;left:${l}px;width:${w}px;height:${h}px;${st}"></div>`;
+  const win=l=>P(128,l,34,44,`box-sizing:border-box;border:3px solid #fff;border-radius:${wr};background:linear-gradient(#fff,#fff) center/3px 100% no-repeat,#8FB3C4`);
+  const plq=(l,d,side)=>`<div class="plq" style="left:${l}px;border-${side}:none;border-radius:${side==='left'?'0 8px 8px 0':'8px 0 0 8px'}">${d}</div>`;
+  return `<div class="card ${cls}" ${attrs} aria-label="Carte ${pad(n)}"><div class="in">
+  ${P(0,0,212,329,'background:#E9F1EF')}
+  ${P(28,0,212,84,`background:${ROOF[v]};clip-path:${CLIP[v]}`)}
+  <div class="num">${pad(n)}</div>
+  ${P(110,0,212,199,`background:${WALL[ab]}`)}${P(110,0,212,7,'background:rgba(0,0,0,.14)')}
+  ${sh?[52,96,106,150].map(l=>P(128,l,10,44,`background:${ROOF[v]}`)).join(''):''}
+  ${win(62)}${win(116)}
+  ${P(214,76,60,66,'box-sizing:border-box;border:3px solid #fff;border-radius:30px 30px 2px 2px;background:linear-gradient(#fff,#fff) center/3px 100% no-repeat,#8FB3C4')}
+  ${P(134,0,50,30,'background:#6B5E4A;clip-path:polygon(0 0,100% 100%,0 100%)')}${P(140,0,40,21,'background:#EFE6D2;clip-path:polygon(0 0,100% 100%,0 100%)')}${P(164,0,46,5,'background:#6B5E4A')}
+  ${plq(0,a,'left')}
+  ${P(220,0,34,89,`box-sizing:border-box;background:${DOOR[a]};border:3px solid #6B5E4A;border-left:none;border-bottom:none;border-radius:0 34px 0 0`)}
+  ${P(134,162,50,30,'background:#6B5E4A;clip-path:polygon(100% 0,100% 100%,0 100%)')}${P(140,172,40,21,'background:#EFE6D2;clip-path:polygon(100% 0,100% 100%,0 100%)')}${P(164,166,46,5,'background:#6B5E4A')}
+  ${plq(176,b,'right')}
+  ${P(220,178,34,89,`box-sizing:border-box;background:${DOOR[b]};border:3px solid #6B5E4A;border-right:none;border-bottom:none;border-radius:34px 0 0 0`)}
+  ${P(309,0,212,20,'background:#CFC6B4;border-top:3px solid #B8AE99;box-sizing:border-box')}
+  </div></div>`;
+}
+
+
+const FXSHORT=['Jouez une carte au centre.','Piochez une carte, vous pouvez la jouer.','Prenez une carte de l’offre et mettez-la dans votre tableau.','Échangez 1 carte de votre tableau avec une carte de l’offre commune.','Échangez la place de 2 cartes de votre tableau.'];
+function aideHTML(){
+  return `<div class="card aide" aria-label="Tuile d’aide : doubles et effets"><div class="in">
+  <div class="ah"><b>Doubles &amp; effets</b><span>Un seul effet par tour</span></div>
+  <div class="al">${FXSHORT.map((t,i)=>`<div class="ar"><div class="ab" style="background:${FXC[i]}"><span>${2*i}${2*i}</span><span>${2*i+1}${2*i+1}</span></div><p>${t}</p></div>`).join('')}</div>
+  </div></div>`;
+}
+
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+const N=7,CTR=24;
+const empty=g=>g.every(x=>x==null);
+function bbox(g,extra){let r0=9,r1=-1,c0=9,c1=-1;g.forEach((x,i)=>{if(x!=null||i===extra){const r=Math.floor(i/N),c=i%N;r0=Math.min(r0,r);r1=Math.max(r1,r);c0=Math.min(c0,c);c1=Math.max(c1,c)}});return {r0,r1,c0,c1}}
+function validSlots(g){
+  if(empty(g))return g.map((_,i)=>i);
+  return g.map((x,i)=>i).filter(i=>{if(g[i]!=null)return false;if(![[-1,0],[1,0],[0,-1],[0,1]].some(([dr,dc])=>{const r=Math.floor(i/N)+dr,c=i%N+dc;return r>=0&&r<N&&c>=0&&c<N&&g[r*N+c]!=null}))return false;const b=bbox(g,i);return b.r1-b.r0<4&&b.c1-b.c0<4});
+}
+function doubles(g,i){
+  const n=g[i],c=i%N,out=[];
+  if(c>0&&g[i-1]!=null&&R(g[i-1])===L(n))out.push(L(n));
+  if(c<N-1&&g[i+1]!=null&&L(g[i+1])===R(n))out.push(R(n));
+  return out;
+}
+function goodCols(g){
+  const res=[];
+  for(let c=0;c<N;c++){const v=[...Array(N).keys()].map(r=>g[r*N+c]).filter(x=>x!=null);
+    if(v.length>=S.minLen&&v.every((x,k)=>k===0||x>v[k-1]))res.push(c)}
+  return res;
+}
+const me=()=>S.players[S.cur];
+function log(t){S.log.unshift(t);if(S.log.length>80)S.log.pop()}
+function toOffer(n){
+  S.offer.push(n);
+  if(S.offer.length>=4){S.deck.unshift(...S.offer);log(`L’offre atteint 4 cartes : ${S.offer.map(pad).join(', ')} repartent sous la pioche.`);S.offer=[]}
+}
+
+function newGame(nh,minLen,nb=0){
+  const np=nh+nb;
+  const deck=[];for(let i=1;i<=98;i++)if(L(i)!==R(i))deck.push(i);
+  shuffle(deck);
+  S={players:Array.from({length:np},(_,i)=>({name:i<nh?`Joueur ${i+1}`:`Bot ${i-nh+1}`,bot:i>=nh,grid:Array(N*N).fill(null).map((x,k)=>k===CTR?deck.pop():null)})),deck,offer:[],cur:0,phase:'choose',hand:null,drawn:[],fx:[],sel:null,log:[],minLen,winner:null,ctx:null};
+  S.offer=[deck.pop()];
+  log('Nouvelle partie. Chaque joueur a une carte de départ dans sa grille, et une carte est placée dans l’offre commune.');
+  render();
+}
+
+function nextTurn(){
+  const order=[...Array(S.players.length).keys()].map(k=>(S.cur+k)%S.players.length);
+  for(const k of order){if(goodCols(S.players[k].grid).length>=3){S.winner=k;S.phase='over';log(`${S.players[k].name} a 3 colonnes croissantes et gagne !`);return render()}}
+  S.turns=(S.turns||0)+1;
+  if(S.players.every(p=>p.grid.filter(x=>x!=null).length>=16)||S.turns>400){S.phase='over';log('Tous les tableaux sont pleins : personne ne gagne.');return render()}
+  S.cur=(S.cur+1)%S.players.length;S.phase='choose';S.hand=null;S.drawn=[];S.fx=[];S.sel=null;S.ctx=null;
+  if(!S.deck.length&&!S.offer.length){S.phase='over';log('Plus aucune carte à prendre : partie bloquée.')}
+  render();
+}
+
+function fxAvail(f){
+  const g=me().grid,cards=g.filter(x=>x!=null).length;
+  if(f===0)return S.offer.length>0&&validSlots(g).length>0;
+  if(f===1)return S.deck.length>0;
+  if(f===2)return S.offer.length>0&&validSlots(g).length>0;
+  if(f===3)return S.offer.length>0&&cards>0;
+  if(f===4)return cards>=2;
+}
+
+function place(pi,i){
+  const p=S.players[pi];p.grid[i]=S.hand;const n=S.hand;S.hand=null;
+  if(S.phase==='setup'){
+    log(`${p.name} pose sa carte de départ ${pad(n)}.`);
+    if(S.cur<S.players.length-1){S.cur++;S.hand=S.players[S.cur].start}else{S.cur=0;S.phase='choose'}
+    return render();
+  }
+  log(pi===S.cur?`${p.name} pose ${pad(n)}.`:`${me().name} pose ${pad(n)} chez ${p.name}.`);
+  if(S.phase==='place'&&!S.ctx){
+    const d=doubles(p.grid,i);
+    if(d.length){
+      S.fx=[...new Set(d.map(G))];
+      log(`Double ${d.map(x=>''+x+x).join(' et ')} : effet ${S.fx.map(f=>f+1).join(' ou ')} possible.`);
+      S.phase='effect';return render();
+    }
+  }
+  nextTurn();
+}
+
+function act(e){
+  const t=e.target.closest('[data-a]');if(!t||(S&&S.phase==='over'&&t.dataset.a!=='new'))return;
+  const a=t.dataset.a,v=+t.dataset.v,p=+t.dataset.p;
+  if(S&&S.phase!=='over'&&me().bot&&a!=='new')return;
+  if(a==='new'){const h=+$('nh').value,b=+$('nb').value;if(h+b<2||h+b>5){$('setupmsg').textContent='Il faut entre 2 et 5 joueurs au total.';return}return newGame(h,4,b)}
+  if(a==='draw2'){S.drawn=[S.deck.pop()];if(S.deck.length)S.drawn.push(S.deck.pop());S.phase='keep';log(`${me().name} pioche ${S.drawn.map(pad).join(' et ')}.`);return render()}
+  if(a==='keep'){S.hand=S.drawn[v];const rest=S.drawn.filter((_,k)=>k!==v);S.drawn=[];rest.forEach(toOffer);if(rest.length)log(`${me().name} garde ${pad(S.hand)} et met ${rest.map(pad).join(', ')} dans l’offre.`);S.phase='place';return render()}
+  if(a==='offer'){
+    const n=S.offer[v];
+    if(S.phase==='choose'){S.offer.splice(v,1);S.hand=n;S.phase='place';log(`${me().name} prend ${pad(n)} dans l’offre.`);return render()}
+    if(S.phase==='e1'){S.offer.splice(v,1);S.hand=n;S.phase='place';S.ctx='fx';return render()}
+    if(S.phase==='e3'){S.offer.splice(v,1);S.hand=n;S.phase='e3place';return render()}
+    if(S.phase==='e4b'){const g=me().grid,old=g[S.sel];g[S.sel]=n;S.offer[v]=old;log(`${me().name} échange ${pad(old)} de son tableau contre ${pad(n)} de l’offre.`);return nextTurn()}
+    return;
+  }
+  if(a==='slot'){
+    if(S.phase==='setup'||S.phase==='place'||S.phase==='e2'){if(p!==S.cur)return;return place(p,v)}
+    if(S.phase==='e3place'){if(p!==S.cur)return;return place(p,v)}
+    return;
+  }
+  if(a==='own'){
+    if(p!==S.cur)return;
+    if(S.phase==='e4a'){S.sel=v;S.phase='e4b';return render()}
+    if(S.phase==='e5a'){S.sel=v;S.phase='e5b';return render()}
+    if(S.phase==='e5b'){if(v===S.sel)return;const g=me().grid;[g[v],g[S.sel]]=[g[S.sel],g[v]];log(`${me().name} échange la place de ${pad(g[v])} et ${pad(g[S.sel])}.`);return nextTurn()}
+    return;
+  }
+  if(a==='fx'){
+    log(`${me().name} applique l’effet ${v+1}.`);
+    if(v===0)S.phase='e1';
+    if(v===1){S.hand=S.deck.pop();S.ctx='fx';S.phase='e2';log(`Pioche : ${pad(S.hand)}.`)}
+    if(v===2)S.phase='e3';
+    if(v===3)S.phase='e4a';
+    if(v===4)S.phase='e5a';
+    return render();
+  }
+  if(a==='skip'){log(`${me().name} n’applique pas d’effet.`);return nextTurn()}
+  if(a==='tooffer'){toOffer(S.hand);log(`${me().name} met ${pad(S.hand)} dans l’offre.`);S.hand=null;return nextTurn()}
+}
+
+
+// ---------- Bot ----------
+function colScore(g){
+  let sc=0;
+  for(let c=0;c<N;c++){
+    const v=[...Array(N).keys()].map(r=>g[r*N+c]).filter(x=>x!=null);
+    for(let k=1;k<v.length;k++)sc+=v[k]>v[k-1]?2:-4;
+    if(v.length===4&&v.every((x,k)=>k===0||x>v[k-1]))sc+=12;
+  }
+  return sc;
+}
+function rowFit(n,i,g){const b=bbox(g,i),r=Math.floor(i/N)-b.r0,ideal=12+r*25;return -Math.abs(n-ideal)/12}
+function placeScore(g,n,i){
+  const h=g.slice();h[i]=n;
+  return colScore(h)-colScore(g)+rowFit(n,i,h)+(doubles(h,i).length?5:0);
+}
+function bestPlace(g,n){
+  let best=null;
+  for(const i of validSlots(g)){const s=placeScore(g,n,i);if(!best||s>best.s)best={i,s}}
+  return best;
+}
+function botStep(){
+  botTimer=null;
+  if(!S||S.phase==='over'||!me().bot)return;
+  const g=me().grid,ph=S.phase;
+  if(ph==='setup'){const r=Math.min(3,Math.floor(S.hand/25));return place(S.cur,r*4+1)}
+  if(ph==='choose'){
+    let best=null;
+    S.offer.forEach((n,k)=>{const b=bestPlace(g,n);if(b&&(!best||b.s>best.s))best={k,s:b.s}});
+    if(S.offer.length&&(!S.deck.length||(best&&best.s>=3))){if(!best)best={k:0};const n=S.offer.splice(best.k,1)[0];S.hand=n;S.phase='place';log(`${me().name} prend ${pad(n)} dans l’offre.`);return render()}
+    S.drawn=[S.deck.pop()];if(S.deck.length)S.drawn.push(S.deck.pop());
+    log(`${me().name} pioche ${S.drawn.map(pad).join(' et ')}.`);
+    let k=0,bs=-1e9;S.drawn.forEach((n,j)=>{const b=bestPlace(g,n);const sc=b?b.s:-1e9;if(sc>bs){bs=sc;k=j}});
+    S.hand=S.drawn[k];const rest=S.drawn.filter((_,j)=>j!==k);S.drawn=[];rest.forEach(toOffer);
+    if(rest.length)log(`${me().name} garde ${pad(S.hand)} et met ${rest.map(pad).join(', ')} dans l’offre.`);
+    S.phase='place';return render();
+  }
+  if(ph==='place'||ph==='e2'||ph==='e3place'){
+    const b=bestPlace(g,S.hand);
+    if(!b||(ph==='e2'&&b.s<0)){toOffer(S.hand);log(`${me().name} met ${pad(S.hand)} dans l’offre.`);S.hand=null;return nextTurn()}
+    return place(S.cur,b.i);
+  }
+  if(ph==='effect'){
+    const opts=[];
+    for(const f of S.fx){if(!fxAvail(f))continue;
+      if(f===0||f===2){let best=null;S.offer.forEach((n,k)=>{const b=bestPlace(g,n);if(b&&(!best||b.s>best.s))best={k,i:b.i,s:b.s}});if(best&&best.s>0)opts.push({f,s:best.s,run:()=>{const n=S.offer.splice(best.k,1)[0];S.hand=n;S.ctx='fx';S.phase=f===0?'place':'e3place';return place(S.cur,best.i)}})}
+      if(f===1)opts.push({f,s:1,run:()=>{S.hand=S.deck.pop();S.ctx='fx';S.phase='e2';log(`Pioche : ${pad(S.hand)}.`);return render()}});
+      if(f===3){const base=colScore(g);let best=null;g.forEach((n,i)=>{if(n==null)return;S.offer.forEach((o,k)=>{const h=g.slice();h[i]=o;const s=colScore(h)-base;if(!best||s>best.s)best={i,k,s}})});if(best&&best.s>0)opts.push({f,s:best.s,run:()=>{const old=g[best.i];g[best.i]=S.offer[best.k];S.offer[best.k]=old;log(`${me().name} échange ${pad(old)} de son tableau contre ${pad(g[best.i])} de l’offre.`);return nextTurn()}})}
+      if(f===4){const base=colScore(g);let best=null;for(let i=0;i<N*N;i++)for(let j=i+1;j<N*N;j++){if(g[i]==null||g[j]==null)continue;const h=g.slice();[h[i],h[j]]=[h[j],h[i]];const s=colScore(h)-base;if(!best||s>best.s)best={i,j,s}}if(best&&best.s>0)opts.push({f,s:best.s,run:()=>{[g[best.i],g[best.j]]=[g[best.j],g[best.i]];log(`${me().name} échange la place de ${pad(g[best.i])} et ${pad(g[best.j])}.`);return nextTurn()}})}
+    }
+    if(!opts.length){log(`${me().name} n’applique pas d’effet.`);return nextTurn()}
+    opts.sort((x,y)=>y.s-x.s);log(`${me().name} applique l’effet ${opts[0].f+1}.`);return opts[0].run();
+  }
+  // unexpected phase: end turn safely
+  nextTurn();
+}
+
+const MSG={
+  setup:()=>`<b>${me().name}</b>, posez votre carte de départ n’importe où dans votre grille.`,
+  choose:()=>`<b>${me().name}</b> : piochez 2 cartes (gardez-en 1), ou prenez directement une carte de l’offre.`,
+  keep:()=>`<b>${me().name}</b> : choisissez la carte à garder, l’autre ira dans l’offre.`,
+  place:()=>`<b>${me().name}</b> : posez ${pad(S.hand)} sur une case en jaune${S.ctx?' (pas d’effet en chaîne)':''}.`,
+  effect:()=>`<b>${me().name}</b> : vous avez formé un double ! Appliquez un effet ou passez.`,
+  e1:()=>`Effet 1 : choisissez une carte de l’offre à jouer dans votre tableau.`,
+  e2:()=>`Effet 2 : vous avez pioché ${pad(S.hand)}. Posez-la sur une case en jaune, ou mettez-la dans l’offre.`,
+  e3:()=>`Effet 3 : choisissez une carte de l’offre.`,
+  e3place:()=>`Effet 3 : posez ${pad(S.hand)} dans votre tableau (cases en jaune).`,
+  e4a:()=>`Effet 4 : choisissez une carte de votre tableau.`,
+  e4b:()=>`Effet 4 : choisissez la carte de l’offre contre laquelle l’échanger.`,
+  e5a:()=>`Effet 5 : choisissez une première carte de votre tableau.`,
+  e5b:()=>`Effet 5 : choisissez la carte avec laquelle l’échanger.`,
+  over:()=>S.winner!=null?`Partie terminée.`:`Partie terminée.`
+};
+
+function gridHTML(pi){
+  const pl=S.players[pi],g=pl.grid,cols=goodCols(g),isMe=pi===S.cur;
+  const canPlace=isMe&&['setup','place','e2','e3place'].includes(S.phase);
+  const ok=canPlace?validSlots(g):[];
+  const pickOwn=isMe&&['e4a','e5a','e5b'].includes(S.phase);
+  const bb=bbox(g),h=bb.r1-bb.r0+1,w=bb.c1-bb.c0+1;
+  const rs=h<4?[bb.r0-1,bb.r1+1]:[bb.r0,bb.r1],cs=w<4?[bb.c0-1,bb.c1+1]:[bb.c0,bb.c1];
+  const cells=[];for(let r=Math.max(0,rs[0]);r<=Math.min(N-1,rs[1]);r++)for(let c=Math.max(0,cs[0]);c<=Math.min(N-1,cs[1]);c++)cells.push(r*N+c);
+  const ncol=Math.min(N-1,cs[1])-Math.max(0,cs[0])+1;
+  return `<div class="grid" style="grid-template-columns:repeat(${ncol},max-content)">${cells.map(i=>{const n=g[i];
+    if(n==null){const o=ok.includes(i);return `<div class="slot ${o?'ok':'off'}" ${o?`data-a="slot" data-p="${pi}" data-v="${i}" tabindex="0" role="button" aria-label="Poser ici"`:''}></div>`}
+    const c=(cols.includes(i%N)?'col-ok ':'')+(pickOwn?'pick ':'')+(S.sel===i&&isMe&&['e4b','e5b'].includes(S.phase)?'sel':'');
+    return cardHTML(n,c,pickOwn?`data-a="own" data-p="${pi}" data-v="${i}" tabindex="0" role="button"`:'');
+  }).join('')}</div>`;
+}
+
+function render(){
+  renderUI();
+  if(S&&S.phase!=='over'&&me().bot&&!botTimer)botTimer=setTimeout(botStep,750);
+}
+let botTimer=null;
+function renderUI(){
+  const app=$('app');
+  document.querySelector('header').hidden=!S;app.className=S?'':'home';
+  if(!S){
+    app.innerHTML=`<section class="hero">
+      <div class="sign"><small>Rue des</small><h1>Façades</h1></div>
+      <p class="by">Un jeu de <b>Johannes Goupy &amp; Matthieu Verdier</b> · 2 à 5 joueurs · 20 min</p>
+      <div class="street" aria-hidden="true">${[52,23,35,51,14,47,72,28].map(n=>cardHTML(n)).join('')}</div>
+    </section>
+    <div class="pave"><div class="in">
+      <section class="panel setup"><h2>Nouvelle partie</h2>
+        <div class="row" style="gap:16px"><label for="nh">Joueurs humains<select id="nh">${[1,2,3,4,5].map(n=>`<option ${n===1?'selected':''}>${n}</option>`).join('')}</select></label>
+        <label for="nb">Bots<select id="nb">${[0,1,2,3,4].map(n=>`<option ${n===1?'selected':''}>${n}</option>`).join('')}</select></label></div>
+        <p style="margin:0;color:var(--mute);font-size:14px">De 2 à 5 joueurs au total. Les bots jouent seuls, à leur tour.</p>
+        <div class="row"><button data-a="new">Lancer la partie</button><span id="setupmsg" role="status" style="color:#B23A3A;font-size:14px"></span></div>
+      </section>
+      <section class="panel setup"><h2>Print &amp; Play</h2><p style="margin:0;color:var(--mute)">Les 90 cartes au format 56 × 87 mm, 9 par page A4 avec traits de coupe, une page de règles et une page de tuiles d’aide.</p>
+        <div class="row"><button id="pnp" class="ghost">Télécharger le PNP (PDF)</button><span id="pnpmsg" role="status" style="color:var(--mute);font-size:14px"></span></div>
+      </section>
+    </div><div class="home-rules">${rulesHTML()}</div></div>`;
+    return;
+  }
+  const p=me(),cols=goodCols(p.grid).length;
+  const offerPick=['choose','e1','e3','e4b'].includes(S.phase);
+  let ctrl='';
+  if(S.phase==='choose')ctrl=`<button data-a="draw2" ${S.deck.length?'':'disabled'}>Piocher 2 cartes</button>`;
+  if(S.phase==='effect')ctrl=S.fx.map(f=>`<button data-a="fx" data-v="${f}" style="background:${FXC[f]};border-color:${FXC[f]}" ${fxAvail(f)?'':'disabled'}>Effet ${f+1}</button>`).join('')+`<button class="ghost" data-a="skip">Passer</button>`;
+  if(S.phase==='e2')ctrl=`<button class="ghost" data-a="tooffer">Mettre dans l’offre</button>`;
+  if(S.phase==='place'&&!validSlots(p.grid).length)ctrl=`<button class="ghost" data-a="tooffer">Tableau plein : mettre dans l’offre</button>`;
+  const fxHelp=S.phase==='effect'?`<ul class="rules">${S.fx.map(f=>`<li><b>Effet ${f+1}</b> : ${FX[f]}${fxAvail(f)?'':' <i>(impossible maintenant)</i>'}</li>`).join('')}</ul>`:'';
+  app.innerHTML=`
+  ${S.phase==='over'?`<div class="win">${S.winner!=null?S.players[S.winner].name+' gagne avec 3 colonnes croissantes !':'Partie bloquée : plus de cartes.'} <button class="ghost" data-a="newsame" style="color:#fff;border-color:#fff;margin-left:12px">Rejouer</button></div>`:''}
+  <section class="panel"><div class="status">${me().bot&&S.phase!=='over'?`<b>${me().name}</b> réfléchit…`:MSG[S.phase]()}</div>${fxHelp}<div class="row" style="margin-top:10px">${ctrl}</div></section>
+  <div class="layout">
+    <section class="panel">
+      <div class="pname">${p.name} <small>${cols} colonne${cols>1?'s':''} croissante${cols>1?'s':''} sur 3</small></div>
+      ${gridHTML(S.cur)}
+    </section>
+    <div style="display:grid;gap:20px;align-content:start">
+      <section class="panel">
+        <div style="float:right;--s:.62;margin:0 0 10px 12px">${aideHTML()}</div>
+        <div class="pname">Pioche et offre commune <small>${S.deck.length} carte${S.deck.length>1?'s':''} dans la pioche</small></div>
+        ${S.hand!=null&&S.phase!=='setup'?`<div style="margin-bottom:10px"><div style="font-size:13px;color:var(--mute);margin-bottom:4px">Carte en main</div><div class="drawn">${cardHTML(S.hand)}</div></div>`:''}
+        ${S.phase==='setup'?`<div style="margin-bottom:10px"><div style="font-size:13px;color:var(--mute);margin-bottom:4px">Carte de départ</div><div class="drawn">${cardHTML(S.hand)}</div></div>`:''}
+        ${S.phase==='keep'?`<div style="margin-bottom:10px"><div style="font-size:13px;color:var(--mute);margin-bottom:4px">Cartes piochées</div><div class="drawn">${S.drawn.map((n,k)=>cardHTML(n,'pick',`data-a="keep" data-v="${k}" tabindex="0" role="button"`)).join('')}</div></div>`:''}
+        <div style="font-size:13px;color:var(--mute);margin-bottom:4px">Offre commune (${S.offer.length}/4)</div>
+        <div class="offer">${S.offer.length?S.offer.map((n,k)=>cardHTML(n,offerPick?'pick':'',offerPick?`data-a="offer" data-v="${k}" tabindex="0" role="button"`:'')).join(''):'<span style="color:var(--mute)">Vide</span>'}</div>
+      </section>
+      <section class="panel others">${S.players.map((pl,k)=>k===S.cur?'':`<div><div class="pname">${pl.name} <small>${goodCols(pl.grid).length}/3 colonnes</small></div>${gridHTML(k)}</div>`).join('')}</section>
+    </div>
+  </div>
+  <section class="panel"><details><summary>Journal de la partie</summary><ul class="log">${S.log.map(l=>`<li>${l}</li>`).join('')}</ul></details></section>
+  ${rulesHTML()}`;
+}
+
+function rulesHTML(){
+  return `<section class="panel"><details><summary>Règles appliquées par cette table</summary><ul class="rules">
+  <li>90 cartes de 01 à 98, sans les doubles. Chaque joueur commence avec 1 carte de départ devant lui, et 1 carte est placée dans l’offre commune.</li>
+  <li>À son tour : piocher 2 cartes, en garder 1 et mettre l’autre dans l’offre commune ; ou prendre directement une carte de l’offre.</li>
+  <li>Dès que l’offre compte 4 cartes, elles repartent toutes sous la pioche.</li>
+  <li>La carte prise se pose à côté d’une carte déjà posée (haut, bas, gauche ou droite). Le tableau s’étend dans la direction de votre choix, sans jamais dépasser 4 × 4 cartes.</li>
+  <li>Deux cartes côte à côte forment une porte et un numéro à leur jonction. Si les deux chiffres sont identiques, c’est un double, qui déclenche l’effet de ce chiffre : 0-1 → effet 1, 2-3 → effet 2, 4-5 → effet 3, 6-7 → effet 4, 8-9 → effet 5. Un seul effet par tour, et une carte posée grâce à un effet n’en déclenche pas d’autre.</li>
+  ${FX.map((f,k)=>`<li><b>Effet ${k+1}</b> : ${f}</li>`).join('')}
+  <li>Une colonne est validée quand elle contient 4 cartes croissantes de haut en bas. Le premier joueur avec 3 colonnes croissantes gagne.</li>
+  </ul></details></section>`;
+}
+
+
+const ROOFPTS=[[[50,0],[100,100],[0,100]],[[16,0],[84,0],[100,100],[0,100]],[[36,0],[64,0],[64,25],[78,25],[78,50],[89,50],[89,75],[100,75],[100,100],[0,100],[0,75],[11,75],[11,50],[22,50],[22,25],[36,25]]];
+function dark(h,f){const n=parseInt(h.slice(1),16);return '#'+[16,8,0].map(k=>Math.round(((n>>k)&255)*(1-f)).toString(16).padStart(2,'0')).join('')}
+function loadJsPDF(){
+  if(window.jspdf)return Promise.resolve(window.jspdf.jsPDF);
+  return new Promise((ok,ko)=>{const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';sc.onload=()=>ok(window.jspdf.jsPDF);sc.onerror=ko;document.head.appendChild(sc)});
+}
+function drawCard(doc,x0,y0,n){
+  const k=56/212,X=px=>x0+px*k,Y=py=>y0+py*k;
+  const a=L(n),b=R(n),v=(a+b)%3,sh=(a*3+b)%2===0,wall=WALL[(a*7+b)%10],arched=(a+2*b)%3===0;
+  const fill=c=>doc.setFillColor(c);
+  const rect=(x,y,w,h,c)=>{fill(c);doc.rect(X(x),Y(y),w*k,h*k,'F')};
+  const poly=(pts,c)=>{fill(c);const d=[];for(let i=1;i<pts.length;i++)d.push([(pts[i][0]-pts[i-1][0])*k,(pts[i][1]-pts[i-1][1])*k]);doc.lines(d,X(pts[0][0]),Y(pts[0][1]),[1,1],'F',true)};
+  const txt=(t,x,y,pt,c,al='center')=>{doc.setFont('helvetica','bold');doc.setFontSize(pt);doc.setTextColor(c);doc.text(t,X(x),Y(y),{align:al,baseline:'middle'})};
+  doc.saveGraphicsState();doc.rect(x0,y0,56,329*k,null);doc.clip();doc.discardPath();
+  rect(0,0,212,329,'#E9F1EF');
+  poly(ROOFPTS[v].map(([px,py])=>[px*2.12,28+py*.84]),ROOF[v]);
+  rect(0,110,212,199,wall);rect(0,110,212,7,dark(wall,.14));
+  fill('#F3EDE1');doc.setDrawColor('#2A2A2A');doc.setLineWidth(2*k);doc.roundedRect(X(72),Y(72),68*k,30*k,15*k,15*k,'FD');
+  txt(pad(n),106,87.5,14,'#2A2A2A');
+  if(sh)[52,96,106,150].forEach(l=>rect(l,128,10,44,ROOF[v]));
+  const win=(l,t,w,h)=>{fill('#FFFFFF');if(arched){doc.roundedRect(X(l),Y(t),w*k,h*k,6*k,6*k,'F')}else doc.rect(X(l),Y(t),w*k,h*k,'F');rect(l+3,t+3,w-6,h-6,'#8FB3C4');rect(l+w/2-1.5,t,3,h,'#FFFFFF')};
+  win(62,128,34,44);win(116,128,34,44);
+  fill('#FFFFFF');doc.roundedRect(X(76),Y(214),60*k,66*k,14*k,14*k,'F');rect(79,217,54,60,'#8FB3C4');rect(104.5,214,3,66,'#FFFFFF');rect(76,251,60,3,'#FFFFFF');
+  rect(70,280,72,6,dark(wall,.18));
+  const side=(d,right)=>{
+    const m=x=>right?212-x:x;
+    poly([[m(0),134],[m(50),164],[m(0),164]],'#6B5E4A');poly([[m(0),140],[m(40),161],[m(0),161]],'#EFE6D2');
+    rect(right?166:0,164,46,5,'#6B5E4A');
+    rect(right?176:0,174,36,40,'#FFFFFF');rect(right?179:0,177,33,34,'#1E4C8F');
+    txt(String(d),right?195.5:16.5,195,22,'#FFFFFF');
+    fill('#6B5E4A');doc.circle(X(m(0)),Y(254),34*k,'F');rect(right?178:0,254,34,55,'#6B5E4A');
+    fill(DOOR[d]);doc.circle(X(m(0)),Y(254),31*k,'F');rect(right?181:0,254,31,55,DOOR[d]);
+  };
+  side(a,false);side(b,true);
+  rect(0,309,212,20,'#CFC6B4');rect(0,309,212,3,'#B8AE99');
+  doc.restoreGraphicsState();
+}
+
+function drawAide(doc,x0,y0){
+  const k=56/212,X=px=>x0+px*k,Y=py=>y0+py*k;
+  doc.setFillColor('#FFFBF3');doc.rect(x0,y0,56,329*k,'F');
+  doc.setFillColor('#1E4C8F');doc.roundedRect(X(8),Y(8),196*k,44*k,8*k,8*k,'F');
+  doc.setDrawColor('#FFFFFF');doc.setLineWidth(2*k);doc.roundedRect(X(12),Y(12),188*k,36*k,6*k,6*k,'S');
+  doc.setTextColor('#FFFFFF');doc.setFont('helvetica','bold');doc.setFontSize(12);doc.text('Doubles & effets',X(106),Y(26),{align:'center',baseline:'middle'});
+  doc.setFont('helvetica','normal');doc.setFontSize(6.5);doc.text('Un seul effet par tour',X(106),Y(40),{align:'center',baseline:'middle'});
+  FXSHORT.forEach((t,i)=>{
+    const top=62+i*52;
+    doc.setFillColor(FXC[i]);doc.roundedRect(X(8),Y(top),44*k,44*k,6*k,6*k,'F');
+    doc.setTextColor('#FFFFFF');doc.setFont('helvetica','bold');doc.setFontSize(10);
+    doc.text(`${2*i}${2*i}`,X(30),Y(top+13),{align:'center',baseline:'middle'});doc.text(`${2*i+1}${2*i+1}`,X(30),Y(top+31),{align:'center',baseline:'middle'});
+    doc.setTextColor('#2A2A2A');doc.setFontSize(7);
+    const lines=doc.splitTextToSize(t,140*k);doc.text(lines,X(60),Y(top+22)-(lines.length-1)*1.4,{baseline:'middle'});
+  });
+}
+
+async function makePNP(btn,msg){
+  btn.disabled=true;msg.textContent='Préparation du PDF…';
+  try{
+    const dl=await window.claude?.use?.('downloads');
+    const jsPDF=await loadJsPDF();
+    const doc=new jsPDF({unit:'mm',format:'a4'});
+    doc.setFont('helvetica','bold');doc.setFontSize(26);doc.setTextColor('#1E4C8F');doc.text('Façades',20,28);
+    doc.setFontSize(11);doc.setTextColor('#555555');doc.setFont('helvetica','normal');doc.text('Print & Play · 2 à 5 joueurs · 20 min · 90 cartes de 56 × 87 mm',20,36);
+    const rules=['Matériel : 90 cartes numérotées de 01 à 98, sans les doubles (pas de 00, 11, 22…).','Mise en place : mélangez les cartes et formez la pioche. Chaque joueur reçoit 1 carte de départ qu’il pose devant lui, et 1 carte est placée face visible dans l’offre commune.','À votre tour, choisissez : piochez 2 cartes, gardez-en 1 et mettez l’autre dans l’offre commune ; ou prenez directement une carte de l’offre commune.','Dès que l’offre commune compte 4 cartes, elles repartent toutes sous la pioche.','Posez la carte prise dans votre tableau, à côté d’une carte déjà posée. Votre tableau peut s’étendre dans toutes les directions, sans jamais dépasser 4 × 4 cartes.','Chaque bord de carte porte une demi-porte et une demi-plaque. Deux cartes côte à côte forment une porte et un numéro de rue. Si les deux chiffres sont identiques (un double : 00, 11… 99), vous déclenchez l’effet de ce chiffre. Un seul effet par tour.','Effets : doubles 00-11 = effet 1, 22-33 = effet 2, 44-55 = effet 3, 66-77 = effet 4, 88-99 = effet 5.',...FX.map((f,i)=>`Effet ${i+1} : ${f}`),'Victoire : le premier joueur qui possède 3 colonnes de 4 cartes croissantes de haut en bas gagne.','Impression : imprimez à 100 % (sans mise à l’échelle) sur A4, puis découpez le long des traits de coupe.'];
+    let y=50;doc.setFontSize(11);doc.setTextColor('#222222');
+    for(const r of rules){const lines=doc.splitTextToSize(r,170);doc.text(lines,20,y);y+=lines.length*5.2+3}
+    const all=[];for(let i=1;i<=98;i++)if(L(i)!==R(i))all.push(i);
+    const W=56,H=329*56/212,mx=(210-3*W)/2,my=(297-3*H)/2;
+    for(let p=0;p<all.length;p+=9){
+      doc.addPage();
+      all.slice(p,p+9).forEach((n,i)=>drawCard(doc,mx+(i%3)*W,my+Math.floor(i/3)*H,n));
+      doc.setDrawColor('#999999');doc.setLineWidth(.2);
+      for(let c=0;c<=3;c++){const x=mx+c*W;doc.line(x,my-10,x,my-2);doc.line(x,my+3*H+2,x,my+3*H+10)}
+      for(let r=0;r<=3;r++){const yy=my+r*H;doc.line(mx-10,yy,mx-2,yy);doc.line(mx+3*W+2,yy,mx+3*W+10,yy)}
+      doc.setDrawColor('#D0D0D0');doc.setLineWidth(.1);
+      for(let c=0;c<=3;c++)doc.line(mx+c*W,my,mx+c*W,my+3*H);
+      for(let r=0;r<=3;r++)doc.line(mx,my+r*H,mx+3*W,my+r*H);
+    }
+    {doc.addPage();for(let i=0;i<9;i++)drawAide(doc,mx+(i%3)*W,my+Math.floor(i/3)*H);
+      doc.setDrawColor('#D0D0D0');doc.setLineWidth(.1);for(let c=0;c<=3;c++)doc.line(mx+c*W,my,mx+c*W,my+3*H);for(let r=0;r<=3;r++)doc.line(mx,my+r*H,mx+3*W,my+r*H)}
+    msg.textContent='Choisis où enregistrer le fichier…';
+    if(dl)await dl.save({filename:'Facades-PNP.pdf',data:doc.output('blob')});
+    else{const u=URL.createObjectURL(doc.output('blob')),lk=document.createElement('a');lk.href=u;lk.download='Facades-PNP.pdf';document.body.appendChild(lk);lk.click();lk.remove();setTimeout(()=>URL.revokeObjectURL(u),5000)}
+    msg.textContent='PDF enregistré.';
+  }catch(e){msg.textContent=e&&e.code==='declined'?'Téléchargement annulé.':'Le PDF n’a pas pu être créé ('+(e&&(e.code||e.message)||'erreur')+').'}
+  finally{btn.disabled=false}
+}
+document.addEventListener('click',e=>{
+  if(e.target.closest('[data-a="newsame"]')){{const nb=S.players.filter(p=>p.bot).length;newGame(S.players.length-nb,4,nb)}return}
+  if(e.target.closest('#pnp')){makePNP($('pnp'),$('pnpmsg'));return}
+  if(!S){const t=e.target.closest('[data-a="new"]');if(t)act(e);return}
+  act(e);
+});
+document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('[role=button]')){e.preventDefault();e.target.click()}});
+$('restart').addEventListener('click',()=>{S=null;render()});
+const hot=window.claude?.hot;
+hot?.snapshot?.(()=>S);
+const start=d=>{if(d&&d.players)S=d;render()};
+hot?.ready?hot.ready(start):start(hot?.data??null);
+}
+</script>
+</body>
+</html>
