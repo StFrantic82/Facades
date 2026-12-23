@@ -33,6 +33,15 @@ header[hidden]{display:none}
 .pave{min-height:calc(100vh - 380px);background:var(--pave);background-image:linear-gradient(90deg,rgba(0,0,0,.06) 2px,transparent 2px),linear-gradient(rgba(0,0,0,.06) 2px,transparent 2px);background-size:46px 23px;padding:28px 16px 40px}
 .pave .in{max-width:1000px;margin:auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:20px;align-items:start}
 .pave .panel{box-shadow:0 4px 0 rgba(0,0,0,.12)}
+.tuto{min-height:100vh;padding:28px 16px 40px;background:var(--pave);background-image:linear-gradient(90deg,rgba(0,0,0,.06) 2px,transparent 2px),linear-gradient(rgba(0,0,0,.06) 2px,transparent 2px);background-size:46px 23px}
+.tin{max-width:1000px;margin:auto;background:var(--panel);border-radius:16px;padding:22px;box-shadow:0 4px 0 rgba(0,0,0,.12);display:grid;gap:18px}
+.tdots{display:flex;gap:6px}.tdots span{flex:1;height:6px;border-radius:3px;background:var(--line)}.tdots .done{background:#8DB4EE}.tdots .on{background:var(--blue)}
+.tbody{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;align-items:center}
+@media(max-width:760px){.tbody{grid-template-columns:minmax(0,1fr)}}
+.ttext h2{font-size:32px;margin:4px 0 10px}.ttext p,.ttext li{font-size:17px}.tnum{margin:0;color:var(--mute);font-size:14px}
+.tvis{display:grid;justify-items:center;gap:6px;min-height:260px;align-content:center}
+.cap{margin:4px 0 0;font-size:14px;color:var(--mute);text-align:center}
+.tnav{border-top:1px solid var(--line);padding-top:14px}
 .home-rules{max-width:1000px;margin:20px auto 0}
 header{background:var(--blue);color:#fff;padding:18px 20px}
 header .in{max-width:1320px;margin:auto;display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between}
@@ -280,6 +289,53 @@ function botStep(){
   nextTurn();
 }
 
+// ---------- Tutoriel ----------
+let TU=null;
+function tGrid(cols,opt={}){
+  const side=cols.length<MAXC&&opt.side,tg=opt.tg||[],vcols=[...(side?['L']:[]),...cols.map((_,c)=>c),...(side?['R']:[])];
+  const good=goodCols(cols);let html='';
+  const rows=opt.rows||MAXH;
+  for(let h=rows-1;h>=0;h--)for(const vc of vcols){
+    if(vc==='L'||vc==='R'){const o=h===0&&tg.includes(vc);html+=`<div class="slot ${o?'ok':'off'}" ${o?`data-a="tslot" data-v="${vc}" tabindex="0" role="button" aria-label="Nouvelle colonne"`:''}></div>`;continue}
+    const n=cols[vc][h];
+    if(n==null){const o=h===cols[vc].length&&tg.includes(vc);html+=`<div class="slot ${o?'ok':'off'}" ${o?`data-a="tslot" data-v="${vc}" tabindex="0" role="button" aria-label="Poser sur cette colonne"`:''}></div>`;continue}
+    html+=cardHTML(n,good.includes(vc)?'col-ok':'');
+  }
+  return `<div class="grid" style="--s:${opt.s||.42};grid-template-columns:repeat(${vcols.length},max-content)">${html}</div>`;
+}
+const pair=(a,b,s=.6)=>`<div class="street" style="--s:${s};margin:0">${cardHTML(a)}${cardHTML(b)}</div>`;
+const TSTEPS=[
+ {t:'Le but du jeu',p:()=>`<p>Chaque joueur bâtit sa rue en <b>colonnes de façades</b>. Une colonne de <b>4 cartes</b> dont les numéros <b>montent de bas en haut</b> est croissante : elle rapporte <b>1 PV</b>.</p><p>Le premier joueur à <b>3 PV</b> gagne.</p>`,v:()=>tGrid([[12,35,58,81]],{s:.4})+`<p class="cap">Une colonne croissante : 12 → 35 → 58 → 81.</p>`},
+ {t:'Une carte',p:()=>`<p>Chaque carte est une façade numérotée de 01 à 98 (sans 00, 11, 22…). Le numéro est sur le toit.</p><p>Chaque bord porte <b>une demi-porte</b> avec <b>une demi-plaque bleue</b> : à gauche le chiffre des dizaines, à droite celui des unités.</p>`,v:()=>`<div style="--s:.85;display:flex;justify-content:center">${cardHTML(23)}</div><p class="cap">La carte 23 : un 2 à gauche, un 3 à droite.</p>`},
+ {t:'Les portes',p:()=>`<p>Deux cartes côte à côte forment <b>une porte entière</b> et un numéro de rue à leur jonction.</p><p>Si les deux chiffres sont identiques, c’est <b>un double</b> : la porte est d’une seule couleur et le <b>pouvoir</b> du chiffre se déclenche.</p>`,v:()=>`<div style="display:grid;gap:14px;justify-items:center">${pair(23,35,.5)}<p class="cap">23 + 35 : la porte du 33, un double.</p>${pair(47,18,.5)}<p class="cap">47 + 18 : la porte du 71, une simple adresse.</p></div>`},
+ {t:'Votre tour : prendre une carte',p:()=>`<p>Au choix :</p><ul><li><b>Piochez 2 cartes</b>, gardez-en <b>au plus une</b> et mettez les autres dans l’offre commune ;</li><li>ou <b>prenez directement une carte</b> de l’offre commune.</li></ul><p>Dès que l’offre compte <b>4 cartes</b>, elles repartent toutes sous la pioche.</p>`,v:()=>`<p class="cap" style="margin-top:0">L’offre commune</p><div class="offer" style="--s:.42;justify-content:center">${[67,29,84].map(n=>cardHTML(n)).join('')}</div>`},
+ {t:'Votre tour : poser la carte',p:()=>TU.placed==null?`<p>On pose les cartes <b>les unes au-dessus des autres</b> : sur une colonne, ou dans une <b>nouvelle colonne</b> à gauche ou à droite. Jamais plus de 4 colonnes de 4 cartes.</p><p><b>À vous :</b> vous avez pris le <b>46</b>. Cliquez sur une case jaune pour le poser.</p>`:TU.placed==='R'?`<p>Bravo ! Le 46 à côté du 14 forme la porte du <b>44</b> : c’est un double, vous déclenchez le pouvoir du 4 (piocher une carte).</p><p>Un seul pouvoir par tour, et une carte posée grâce à un pouvoir n’en déclenche pas d’autre.</p>`:`<p>Le 46 monte bien sur le 27 : la colonne reste croissante.</p><p>Mais à droite du 14, il aurait formé la porte du <b>44</b>, un double qui déclenche un pouvoir. Essayez : <button class="ghost" data-a="tretry" style="min-height:36px;padding:0 12px;font-size:14px">Rejouer</button></p>`,
+  v:()=>{const cols=[[14,27]];if(TU.placed!=null)putCard(cols,TU.placed,46);return `<div style="display:grid;justify-items:center;gap:8px">${tGrid(cols,{side:true,tg:TU.placed==null?targets(cols).filter(t=>t!=='L'):[],s:.42,rows:3})}${TU.placed==null?`<p class="cap">En main :</p><div style="--s:.42">${cardHTML(46)}</div>`:''}</div>`}},
+ {t:'Les pouvoirs',p:()=>`<p>Le pouvoir dépend du chiffre du double :</p><ul class="rules">${FX.map((f,k)=>`<li><b style="color:${FXC[k]}">${2*k} ou ${2*k+1}</b> : ${f}</li>`).join('')}</ul><p>Chaque joueur garde une <b>aide de jeu</b> sous les yeux.</p>`,v:()=>`<div style="--s:.85;display:flex;justify-content:center">${aideHTML()}</div>`},
+ {t:'Marquer des points',p:()=>`<p>Chaque colonne terminée et croissante rapporte <b>1 PV</b>.</p><p>Si deux colonnes croissantes voisines ont un <b>0 ou un 1 commun</b> (une porte 00 ou 11 entre elles), elles rapportent <b>1 PV bonus</b>.</p><p>Ici : 2 colonnes + le bonus de la porte <b>11</b> = <b>3 PV</b>, victoire !</p>`,v:()=>tGrid([[12,25,48,71],[3,6,9,18]],{s:.36})+`<p class="cap">71 + 18 : la porte du 11 entre deux colonnes croissantes.</p>`},
+ {t:'À vous de jouer !',p:()=>`<p>Vous connaissez l’essentiel. Les règles complètes restent disponibles en bas de l’écran, et l’aide de jeu est affichée pendant la partie.</p><div class="row" style="margin-top:12px"><button data-a="tplay">Jouer contre un bot</button><button class="ghost" data-a="tquit">Retour à l’accueil</button></div>`,v:()=>`<div class="street" style="--s:.4;margin:0">${[52,23,35,51].map(n=>cardHTML(n)).join('')}</div>`}
+];
+function tutoHTML(){
+  const st=TSTEPS[TU.step],last=TU.step===TSTEPS.length-1;
+  return `<section class="tuto"><div class="tin">
+    <div class="tdots" aria-label="Étape ${TU.step+1} sur ${TSTEPS.length}">${TSTEPS.map((_,k)=>`<span class="${k===TU.step?'on':k<TU.step?'done':''}"></span>`).join('')}</div>
+    <div class="tbody"><div class="ttext"><p class="tnum">Étape ${TU.step+1} / ${TSTEPS.length}</p><h2>${st.t}</h2>${st.p()}</div><div class="tvis">${st.v()}</div></div>
+    <div class="row tnav"><button class="ghost" data-a="tprev" ${TU.step?'':'disabled'}>Précédent</button>${last?'':`<button data-a="tnext" ${TU.step===4&&TU.placed==null?'disabled':''}>Suivant</button>`}<button class="ghost" data-a="tquit" style="margin-left:auto">Quitter le tutoriel</button></div>
+  </div></section>`;
+}
+function tutoAct(a,v){
+  if(a==='tuto'){TU={step:0,placed:null};return render()}
+  if(!TU)return;
+  if(a==='tnext'&&TU.step<TSTEPS.length-1)TU.step++;
+  if(a==='tprev'&&TU.step>0)TU.step--;
+  if(a==='tslot'&&TU.placed==null)TU.placed=v==='L'||v==='R'?v:+v;
+  if(a==='tretry')TU.placed=null;
+  if(a==='tquit'){TU=null;return render()}
+  if(a==='tplay'){TU=null;return newGame(1,4,1)}
+  render();
+  if(['tnext','tprev'].includes(a))window.scrollTo?.({top:0});
+}
+
 const MSG={
   choose:()=>`<b>${me().name}</b> : piochez 2 cartes (gardez-en au plus 1), ou prenez directement une carte de l’offre.`,
   keep:()=>`<b>${me().name}</b> : gardez au plus une carte, les autres iront dans l’offre.`,
@@ -323,6 +379,7 @@ let botTimer=null;
 function renderUI(){
   const app=$('app');
   document.querySelector('header').hidden=!S;app.className=S?'':'home';
+  if(!S&&TU){app.innerHTML=tutoHTML();return}
   if(!S){
     app.innerHTML=`<section class="hero">
       <div class="sign"><small>Rue des</small><h1>Façades</h1></div>
@@ -334,7 +391,7 @@ function renderUI(){
         <div class="row" style="gap:16px"><label for="nh">Joueurs humains<select id="nh">${[1,2,3,4,5].map(n=>`<option ${n===1?'selected':''}>${n}</option>`).join('')}</select></label>
         <label for="nb">Bots<select id="nb">${[0,1,2,3,4].map(n=>`<option ${n===1?'selected':''}>${n}</option>`).join('')}</select></label></div>
         <p style="margin:0;color:var(--mute);font-size:14px">De 2 à 5 joueurs au total. Les bots jouent seuls, à leur tour.</p>
-        <div class="row"><button data-a="new">Lancer la partie</button><span id="setupmsg" role="status" style="color:#B23A3A;font-size:14px"></span></div>
+        <div class="row"><button data-a="new">Lancer la partie</button><button class="ghost" data-a="tuto">Tutoriel</button><span id="setupmsg" role="status" style="color:#B23A3A;font-size:14px"></span></div>
       </section>
       <section class="panel setup"><h2>Print &amp; Play</h2><p style="margin:0;color:var(--mute)">Les 90 cartes au format 56 × 87 mm, 9 par page A4 avec traits de coupe, une page de règles et une page de tuiles d’aide.</p>
         <div class="row"><button id="pnp" class="ghost">Télécharger le PNP (PDF)</button><span id="pnpmsg" role="status" style="color:var(--mute);font-size:14px"></span></div>
@@ -480,6 +537,7 @@ async function makePNP(btn,msg){
 document.addEventListener('click',e=>{
   if(e.target.closest('[data-a="newsame"]')){{const nb=S.players.filter(p=>p.bot).length;newGame(S.players.length-nb,4,nb)}return}
   if(e.target.closest('#pnp')){makePNP($('pnp'),$('pnpmsg'));return}
+  const tt=e.target.closest('[data-a^="t"]');if(tt&&!S&&['tuto','tnext','tprev','tslot','tretry','tquit','tplay'].includes(tt.dataset.a)){tutoAct(tt.dataset.a,tt.dataset.v);return}
   if(!S){const t=e.target.closest('[data-a="new"]');if(t)act(e);return}
   act(e);
 });

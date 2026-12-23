@@ -39,5 +39,6 @@ App en ligne : https://stfrantic82.github.io/Facades/
 ## L'app (index.html)
 - Un seul fichier, sans build. Cartes dessinées en HTML/CSS, PNP généré avec jsPDF (cdnjs) :
   page de règles, 10 pages de cartes, 1 page de 9 aides de jeu.
+- Tutoriel interactif en 8 étapes (bouton « Tutoriel » sur l’accueil).
 - Bots : heuristique simple (colonnes croissantes, doubles, meilleur pouvoir).
 - Publiée avec GitHub Pages depuis la branche main.
