@@ -92,7 +92,7 @@ const DOOR=['#2E5E8C','#B23A3A','#2F6B4F','#6A3E8E','#A9521F','#1F6E6E','#7A4E24
 const ROOF=['#9A4B3A','#5A5F6B','#B5643F'];
 const CLIP=['polygon(50% 0,100% 100%,0 100%)','polygon(16% 0,84% 0,100% 100%,0 100%)','polygon(36% 0,64% 0,64% 25%,78% 25%,78% 50%,89% 50%,89% 75%,100% 75%,100% 100%,0 100%,0 75%,11% 75%,11% 50%,22% 50%,22% 25%,36% 25%)'];
 const FXC=['#1E4C8F','#B23A3A','#2F6B4F','#8A5A00','#6A3E8E'];
-const FX=['Jouez une carte de l’offre commune dans votre tableau.','Piochez une carte : vous pouvez la jouer, sinon elle va dans l’offre.','Prenez une carte de l’offre et mettez-la dans votre tableau.','Échangez 1 carte de votre tableau avec une carte de l’offre commune.','Échangez la place de 2 cartes de votre tableau.'];
+const FX=['Vaut 1 PV bonus si les deux colonnes sont terminées et croissantes.','Jouez une carte de l’offre commune.','Piochez 1 carte : vous pouvez la jouer ou la mettre dans l’offre commune.','Vous pouvez déplacer une carte dans une colonne.','Détruisez une carte.'];
 const L=n=>Math.floor(n/10),R=n=>n%10,G=d=>Math.floor(d/2);
 const pad=n=>String(n).padStart(2,'0');
 const $=id=>document.getElementById(id);
@@ -123,7 +123,7 @@ function cardHTML(n,cls='',attrs=''){
 }
 
 
-const FXSHORT=['Jouez une carte au centre.','Piochez une carte, vous pouvez la jouer.','Prenez une carte de l’offre et mettez-la dans votre tableau.','Échangez 1 carte de votre tableau avec une carte de l’offre commune.','Échangez la place de 2 cartes de votre tableau.'];
+const FXSHORT=['1 PV bonus si les deux colonnes sont terminées et croissantes.','Jouez une carte de l’offre commune.','Piochez 1 carte : jouez-la ou mettez-la dans l’offre.','Déplacez une carte dans une colonne.','Détruisez une carte.'];
 function aideHTML(){
   return `<div class="card aide" aria-label="Tuile d’aide : doubles et effets"><div class="in">
   <div class="ah"><b>Doubles &amp; effets</b><span>Un seul effet par tour</span></div>
@@ -132,208 +132,187 @@ function aideHTML(){
 }
 
 function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
-const N=7,CTR=24;
-const empty=g=>g.every(x=>x==null);
-function bbox(g,extra){let r0=9,r1=-1,c0=9,c1=-1;g.forEach((x,i)=>{if(x!=null||i===extra){const r=Math.floor(i/N),c=i%N;r0=Math.min(r0,r);r1=Math.max(r1,r);c0=Math.min(c0,c);c1=Math.max(c1,c)}});return {r0,r1,c0,c1}}
-function validSlots(g){
-  if(empty(g))return g.map((_,i)=>i);
-  return g.map((x,i)=>i).filter(i=>{if(g[i]!=null)return false;if(![[-1,0],[1,0],[0,-1],[0,1]].some(([dr,dc])=>{const r=Math.floor(i/N)+dr,c=i%N+dc;return r>=0&&r<N&&c>=0&&c<N&&g[r*N+c]!=null}))return false;const b=bbox(g,i);return b.r1-b.r0<4&&b.c1-b.c0<4});
-}
-function doubles(g,i){
-  const n=g[i],c=i%N,out=[];
-  if(c>0&&g[i-1]!=null&&R(g[i-1])===L(n))out.push(L(n));
-  if(c<N-1&&g[i+1]!=null&&L(g[i+1])===R(n))out.push(R(n));
-  return out;
-}
-function goodCols(g){
-  const res=[];
-  for(let c=0;c<N;c++){const v=[...Array(N).keys()].map(r=>g[r*N+c]).filter(x=>x!=null);
-    if(v.length>=S.minLen&&v.every((x,k)=>k===0||x>v[k-1]))res.push(c)}
-  return res;
-}
+const MAXC=4,MAXH=4;
+const cnt=cols=>cols.reduce((s,c)=>s+c.length,0);
+const at=(cols,c,h)=>cols[c]?cols[c][h]:undefined;
+// targets: number c = sur la colonne c ; 'L'/'R' = nouvelle colonne à gauche/droite
+function targets(cols){const t=[];cols.forEach((c,i)=>{if(c.length<MAXH)t.push(i)});if(cols.length<MAXC){t.push('L');t.push('R')}return t}
+function putCard(cols,t,n){if(t==='L'){cols.unshift([n]);return {c:0,h:0}}if(t==='R'){cols.push([n]);return {c:cols.length-1,h:0}}cols[t].push(n);return {c:+t,h:cols[t].length-1}}
+const cloneCols=cols=>cols.map(c=>c.slice());
+function doublesAt(cols,c,h){const n=cols[c][h],out=[];const l=at(cols,c-1,h),r=at(cols,c+1,h);if(l!=null&&R(l)===L(n))out.push(L(n));if(r!=null&&L(r)===R(n))out.push(R(n));return out}
+const goodCol=col=>col.length===MAXH&&col.every((x,k)=>k===0||x>col[k-1]);
+function goodCols(cols){return cols.map((c,i)=>goodCol(c)?i:-1).filter(i=>i>=0)}
+function bonusPairs(cols){const out=[];for(let c=0;c+1<cols.length;c++){if(!goodCol(cols[c])||!goodCol(cols[c+1]))continue;for(let h=0;h<MAXH;h++){const a=R(cols[c][h]),b=L(cols[c+1][h]);if(a===b&&a<=1){out.push(c);break}}}return out}
+const score=cols=>goodCols(cols).length+bonusPairs(cols).length;
 const me=()=>S.players[S.cur];
 function log(t){S.log.unshift(t);if(S.log.length>80)S.log.pop()}
 function toOffer(n){
   S.offer.push(n);
   if(S.offer.length>=4){S.deck.unshift(...S.offer);log(`L’offre atteint 4 cartes : ${S.offer.map(pad).join(', ')} repartent sous la pioche.`);S.offer=[]}
 }
-
 function newGame(nh,minLen,nb=0){
   const np=nh+nb;
   const deck=[];for(let i=1;i<=98;i++)if(L(i)!==R(i))deck.push(i);
   shuffle(deck);
-  S={players:Array.from({length:np},(_,i)=>({name:i<nh?`Joueur ${i+1}`:`Bot ${i-nh+1}`,bot:i>=nh,grid:Array(N*N).fill(null).map((x,k)=>k===CTR?deck.pop():null)})),deck,offer:[],cur:0,phase:'choose',hand:null,drawn:[],fx:[],sel:null,log:[],minLen,winner:null,ctx:null};
-  S.offer=[deck.pop()];
-  log('Nouvelle partie. Chaque joueur a une carte de départ dans sa grille, et une carte est placée dans l’offre commune.');
+  S={v:2,players:Array.from({length:np},(_,i)=>({name:i<nh?`Joueur ${i+1}`:`Bot ${i-nh+1}`,bot:i>=nh,cols:[[deck.pop()]]})),deck,offer:[deck.pop()],cur:0,phase:'choose',hand:null,drawn:[],fx:[],sel:null,log:[],winner:null,ctx:null,turns:0};
+  log('Nouvelle partie. Chaque joueur a une carte de départ, et une carte est placée dans l’offre commune.');
   render();
 }
-
 function nextTurn(){
-  const order=[...Array(S.players.length).keys()].map(k=>(S.cur+k)%S.players.length);
-  for(const k of order){if(goodCols(S.players[k].grid).length>=3){S.winner=k;S.phase='over';log(`${S.players[k].name} a 3 colonnes croissantes et gagne !`);return render()}}
-  S.turns=(S.turns||0)+1;
-  if(S.players.every(p=>p.grid.filter(x=>x!=null).length>=16)||S.turns>400){S.phase='over';log('Tous les tableaux sont pleins : personne ne gagne.');return render()}
-  S.cur=(S.cur+1)%S.players.length;S.phase='choose';S.hand=null;S.drawn=[];S.fx=[];S.sel=null;S.ctx=null;
-  if(!S.deck.length&&!S.offer.length){S.phase='over';log('Plus aucune carte à prendre : partie bloquée.')}
+  const n=S.players.length,order=[...Array(n).keys()].map(k=>(S.cur+k)%n);
+  for(const k of order){if(score(S.players[k].cols)>=3){S.winner=k;S.phase='over';log(`${S.players[k].name} atteint ${score(S.players[k].cols)} PV et gagne !`);return render()}}
+  S.turns++;
+  if((!S.deck.length&&!S.offer.length)||S.turns>500||S.players.every(p=>cnt(p.cols)>=16)){
+    let best=-1,w=null;S.players.forEach((p,k)=>{const s=score(p.cols);if(s>best){best=s;w=k}else if(s===best)w=null});
+    S.winner=w;S.phase='over';log(w==null?'Fin de partie : égalité.':`Fin de partie : ${S.players[w].name} gagne aux points.`);return render();
+  }
+  S.cur=(S.cur+1)%n;S.phase='choose';S.hand=null;S.drawn=[];S.fx=[];S.sel=null;S.ctx=null;
   render();
 }
-
 function fxAvail(f){
-  const g=me().grid,cards=g.filter(x=>x!=null).length;
-  if(f===0)return S.offer.length>0&&validSlots(g).length>0;
-  if(f===1)return S.deck.length>0;
-  if(f===2)return S.offer.length>0&&validSlots(g).length>0;
-  if(f===3)return S.offer.length>0&&cards>0;
-  if(f===4)return cards>=2;
+  const cols=me().cols;
+  if(f===1)return S.offer.length>0&&targets(cols).length>0;
+  if(f===2)return S.deck.length>0;
+  if(f===3)return cols.some(c=>c.length>=2);
+  if(f===4)return S.players.some(p=>cnt(p.cols)>0);
+  return false;
 }
-
-function place(pi,i){
-  const p=S.players[pi];p.grid[i]=S.hand;const n=S.hand;S.hand=null;
-  if(S.phase==='setup'){
-    log(`${p.name} pose sa carte de départ ${pad(n)}.`);
-    if(S.cur<S.players.length-1){S.cur++;S.hand=S.players[S.cur].start}else{S.cur=0;S.phase='choose'}
-    return render();
-  }
-  log(pi===S.cur?`${p.name} pose ${pad(n)}.`:`${me().name} pose ${pad(n)} chez ${p.name}.`);
-  if(S.phase==='place'&&!S.ctx){
-    const d=doubles(p.grid,i);
+function place(t){
+  const p=me(),n=S.hand;S.hand=null;
+  const pos=putCard(p.cols,t,n);
+  log(`${p.name} pose ${pad(n)}${t==='L'||t==='R'?' dans une nouvelle colonne':''}.`);
+  if(!S.ctx){
+    const d=doublesAt(p.cols,pos.c,pos.h);
     if(d.length){
-      S.fx=[...new Set(d.map(G))];
-      log(`Double ${d.map(x=>''+x+x).join(' et ')} : effet ${S.fx.map(f=>f+1).join(' ou ')} possible.`);
-      S.phase='effect';return render();
+      log(`Double ${d.map(x=>''+x+x).join(' et ')} formé.`);
+      const fx=[...new Set(d.map(G))].filter(f=>f>0);
+      if(d.some(x=>x<=1))log('Double 00 ou 11 : il vaudra 1 PV bonus si les deux colonnes sont terminées et croissantes.');
+      if(fx.length){S.fx=fx;S.phase='effect';return render()}
     }
   }
   nextTurn();
 }
-
+function moveInCol(cols,c,from,to){const col=cols[c];const [x]=col.splice(from,1);col.splice(to,0,x)}
+function destroy(pi,c,h){const cols=S.players[pi].cols;const [x]=cols[c].splice(h,1);if(!cols[c].length)cols.splice(c,1);return x}
 function act(e){
   const t=e.target.closest('[data-a]');if(!t||(S&&S.phase==='over'&&t.dataset.a!=='new'))return;
-  const a=t.dataset.a,v=+t.dataset.v,p=+t.dataset.p;
+  const a=t.dataset.a,v=t.dataset.v,p=+t.dataset.p;
   if(S&&S.phase!=='over'&&me().bot&&a!=='new')return;
   if(a==='new'){const h=+$('nh').value,b=+$('nb').value;if(h+b<2||h+b>5){$('setupmsg').textContent='Il faut entre 2 et 5 joueurs au total.';return}return newGame(h,4,b)}
   if(a==='draw2'){S.drawn=[S.deck.pop()];if(S.deck.length)S.drawn.push(S.deck.pop());S.phase='keep';log(`${me().name} pioche ${S.drawn.map(pad).join(' et ')}.`);return render()}
-  if(a==='keep'){S.hand=S.drawn[v];const rest=S.drawn.filter((_,k)=>k!==v);S.drawn=[];rest.forEach(toOffer);if(rest.length)log(`${me().name} garde ${pad(S.hand)} et met ${rest.map(pad).join(', ')} dans l’offre.`);S.phase='place';return render()}
+  if(a==='keep'){const k=+v;S.hand=S.drawn[k];const rest=S.drawn.filter((_,j)=>j!==k);S.drawn=[];rest.forEach(toOffer);if(rest.length)log(`${me().name} garde ${pad(S.hand)} et met ${rest.map(pad).join(', ')} dans l’offre.`);S.phase='place';return render()}
+  if(a==='keepnone'){const rest=S.drawn;S.drawn=[];rest.forEach(toOffer);log(`${me().name} ne garde rien et met ${rest.map(pad).join(', ')} dans l’offre.`);return nextTurn()}
   if(a==='offer'){
-    const n=S.offer[v];
-    if(S.phase==='choose'){S.offer.splice(v,1);S.hand=n;S.phase='place';log(`${me().name} prend ${pad(n)} dans l’offre.`);return render()}
-    if(S.phase==='e1'){S.offer.splice(v,1);S.hand=n;S.phase='place';S.ctx='fx';return render()}
-    if(S.phase==='e3'){S.offer.splice(v,1);S.hand=n;S.phase='e3place';return render()}
-    if(S.phase==='e4b'){const g=me().grid,old=g[S.sel];g[S.sel]=n;S.offer[v]=old;log(`${me().name} échange ${pad(old)} de son tableau contre ${pad(n)} de l’offre.`);return nextTurn()}
+    const k=+v,n=S.offer[k];
+    if(S.phase==='choose'){S.offer.splice(k,1);S.hand=n;S.phase='place';log(`${me().name} prend ${pad(n)} dans l’offre.`);return render()}
+    if(S.phase==='e1'){S.offer.splice(k,1);S.hand=n;S.ctx='fx';S.phase='place';log(`${me().name} prend ${pad(n)} dans l’offre.`);return render()}
     return;
   }
-  if(a==='slot'){
-    if(S.phase==='setup'||S.phase==='place'||S.phase==='e2'){if(p!==S.cur)return;return place(p,v)}
-    if(S.phase==='e3place'){if(p!==S.cur)return;return place(p,v)}
-    return;
-  }
-  if(a==='own'){
-    if(p!==S.cur)return;
-    if(S.phase==='e4a'){S.sel=v;S.phase='e4b';return render()}
-    if(S.phase==='e5a'){S.sel=v;S.phase='e5b';return render()}
-    if(S.phase==='e5b'){if(v===S.sel)return;const g=me().grid;[g[v],g[S.sel]]=[g[S.sel],g[v]];log(`${me().name} échange la place de ${pad(g[v])} et ${pad(g[S.sel])}.`);return nextTurn()}
+  if(a==='slot'){if(p!==S.cur||!['place','e2'].includes(S.phase))return;return place(v==='L'||v==='R'?v:+v)}
+  if(a==='card'){
+    const c=+t.dataset.c,h=+t.dataset.h;
+    if(S.phase==='e3a'&&p===S.cur){if(me().cols[c].length<2)return;S.sel={c,h};S.phase='e3b';return render()}
+    if(S.phase==='e3b'&&p===S.cur){if(c!==S.sel.c)return;if(h===S.sel.h){S.sel=null;S.phase='e3a';return render()}const n=me().cols[c][S.sel.h];moveInCol(me().cols,c,S.sel.h,h);log(`${me().name} déplace ${pad(n)} dans sa colonne.`);return nextTurn()}
+    if(S.phase==='e4'){const x=destroy(p,c,h);log(`${me().name} détruit ${pad(x)}${p===S.cur?' dans son tableau':' chez '+S.players[p].name}.`);return nextTurn()}
     return;
   }
   if(a==='fx'){
-    log(`${me().name} applique l’effet ${v+1}.`);
-    if(v===0)S.phase='e1';
-    if(v===1){S.hand=S.deck.pop();S.ctx='fx';S.phase='e2';log(`Pioche : ${pad(S.hand)}.`)}
-    if(v===2)S.phase='e3';
-    if(v===3)S.phase='e4a';
-    if(v===4)S.phase='e5a';
+    const f=+v;log(`${me().name} applique l’effet ${f+1}.`);
+    if(f===1)S.phase='e1';
+    if(f===2){S.hand=S.deck.pop();S.ctx='fx';S.phase='e2';log(`Pioche : ${pad(S.hand)}.`)}
+    if(f===3)S.phase='e3a';
+    if(f===4)S.phase='e4';
     return render();
   }
   if(a==='skip'){log(`${me().name} n’applique pas d’effet.`);return nextTurn()}
   if(a==='tooffer'){toOffer(S.hand);log(`${me().name} met ${pad(S.hand)} dans l’offre.`);S.hand=null;return nextTurn()}
 }
 
-
 // ---------- Bot ----------
-function colScore(g){
-  let sc=0;
-  for(let c=0;c<N;c++){
-    const v=[...Array(N).keys()].map(r=>g[r*N+c]).filter(x=>x!=null);
-    for(let k=1;k<v.length;k++)sc+=v[k]>v[k-1]?2:-4;
-    if(v.length===4&&v.every((x,k)=>k===0||x>v[k-1]))sc+=12;
-  }
-  return sc;
+function colScore(cols){
+  let s=0;
+  cols.forEach(col=>{for(let k=1;k<col.length;k++)s+=col[k]>col[k-1]?2:-4;col.forEach((x,h)=>s-=Math.abs(x-(12+h*25))/25);if(goodCol(col))s+=12});
+  return s+bonusPairs(cols).length*8;
 }
-function rowFit(n,i,g){const b=bbox(g,i),r=Math.floor(i/N)-b.r0,ideal=12+r*25;return -Math.abs(n-ideal)/12}
-function placeScore(g,n,i){
-  const h=g.slice();h[i]=n;
-  return colScore(h)-colScore(g)+rowFit(n,i,h)+(doubles(h,i).length?5:0);
-}
-function bestPlace(g,n){
+function bestPlace(cols,n){
   let best=null;
-  for(const i of validSlots(g)){const s=placeScore(g,n,i);if(!best||s>best.s)best={i,s}}
+  for(const t of targets(cols)){const h=cloneCols(cols);const pos=putCard(h,t,n);let s=colScore(h)-colScore(cols);const d=doublesAt(h,pos.c,pos.h);if(d.length)s+=d.some(x=>G(x)>0)?2:1;if(!best||s>best.s)best={t,s}}
+  return best;
+}
+function bestMove(cols){let best=null;const base=colScore(cols);cols.forEach((col,c)=>{for(let i=0;i<col.length;i++)for(let j=0;j<col.length;j++){if(i===j)continue;const h=cloneCols(cols);moveInCol(h,c,i,j);const s=colScore(h)-base;if(!best||s>best.s)best={c,i,j,s}}});return best}
+function bestDestroy(){
+  let best=null;
+  S.players.forEach((pl,pi)=>{const base=colScore(pl.cols);pl.cols.forEach((col,c)=>col.forEach((x,h)=>{const hh=cloneCols(pl.cols);hh[c].splice(h,1);if(!hh[c].length)hh.splice(c,1);const d=colScore(hh)-base;const s=pi===S.cur?d:-d*.8;if(!best||s>best.s)best={pi,c,h,s}}))});
   return best;
 }
 function botStep(){
   botTimer=null;
   if(!S||S.phase==='over'||!me().bot)return;
-  const g=me().grid,ph=S.phase;
-  if(ph==='setup'){const r=Math.min(3,Math.floor(S.hand/25));return place(S.cur,r*4+1)}
+  const cols=me().cols,ph=S.phase;
   if(ph==='choose'){
     let best=null;
-    S.offer.forEach((n,k)=>{const b=bestPlace(g,n);if(b&&(!best||b.s>best.s))best={k,s:b.s}});
-    if(S.offer.length&&(!S.deck.length||(best&&best.s>=3))){if(!best)best={k:0};const n=S.offer.splice(best.k,1)[0];S.hand=n;S.phase='place';log(`${me().name} prend ${pad(n)} dans l’offre.`);return render()}
+    S.offer.forEach((n,k)=>{const b=bestPlace(cols,n);if(b&&(!best||b.s>best.s))best={k,s:b.s}});
+    if(S.offer.length&&(!S.deck.length||(best&&best.s>=2))){if(!best)best={k:0};const n=S.offer.splice(best.k,1)[0];S.hand=n;S.phase='place';log(`${me().name} prend ${pad(n)} dans l’offre.`);return render()}
     S.drawn=[S.deck.pop()];if(S.deck.length)S.drawn.push(S.deck.pop());
     log(`${me().name} pioche ${S.drawn.map(pad).join(' et ')}.`);
-    let k=0,bs=-1e9;S.drawn.forEach((n,j)=>{const b=bestPlace(g,n);const sc=b?b.s:-1e9;if(sc>bs){bs=sc;k=j}});
+    let k=-1,bs=-1.5;S.drawn.forEach((n,j)=>{const b=bestPlace(cols,n);if(b&&b.s>bs){bs=b.s;k=j}});
+    if(k<0){const rest=S.drawn;S.drawn=[];rest.forEach(toOffer);log(`${me().name} ne garde rien.`);return nextTurn()}
     S.hand=S.drawn[k];const rest=S.drawn.filter((_,j)=>j!==k);S.drawn=[];rest.forEach(toOffer);
     if(rest.length)log(`${me().name} garde ${pad(S.hand)} et met ${rest.map(pad).join(', ')} dans l’offre.`);
     S.phase='place';return render();
   }
-  if(ph==='place'||ph==='e2'||ph==='e3place'){
-    const b=bestPlace(g,S.hand);
+  if(ph==='place'||ph==='e2'){
+    const b=bestPlace(cols,S.hand);
     if(!b||(ph==='e2'&&b.s<0)){toOffer(S.hand);log(`${me().name} met ${pad(S.hand)} dans l’offre.`);S.hand=null;return nextTurn()}
-    return place(S.cur,b.i);
+    return place(b.t);
   }
   if(ph==='effect'){
     const opts=[];
     for(const f of S.fx){if(!fxAvail(f))continue;
-      if(f===0||f===2){let best=null;S.offer.forEach((n,k)=>{const b=bestPlace(g,n);if(b&&(!best||b.s>best.s))best={k,i:b.i,s:b.s}});if(best&&best.s>0)opts.push({f,s:best.s,run:()=>{const n=S.offer.splice(best.k,1)[0];S.hand=n;S.ctx='fx';S.phase=f===0?'place':'e3place';return place(S.cur,best.i)}})}
-      if(f===1)opts.push({f,s:1,run:()=>{S.hand=S.deck.pop();S.ctx='fx';S.phase='e2';log(`Pioche : ${pad(S.hand)}.`);return render()}});
-      if(f===3){const base=colScore(g);let best=null;g.forEach((n,i)=>{if(n==null)return;S.offer.forEach((o,k)=>{const h=g.slice();h[i]=o;const s=colScore(h)-base;if(!best||s>best.s)best={i,k,s}})});if(best&&best.s>0)opts.push({f,s:best.s,run:()=>{const old=g[best.i];g[best.i]=S.offer[best.k];S.offer[best.k]=old;log(`${me().name} échange ${pad(old)} de son tableau contre ${pad(g[best.i])} de l’offre.`);return nextTurn()}})}
-      if(f===4){const base=colScore(g);let best=null;for(let i=0;i<N*N;i++)for(let j=i+1;j<N*N;j++){if(g[i]==null||g[j]==null)continue;const h=g.slice();[h[i],h[j]]=[h[j],h[i]];const s=colScore(h)-base;if(!best||s>best.s)best={i,j,s}}if(best&&best.s>0)opts.push({f,s:best.s,run:()=>{[g[best.i],g[best.j]]=[g[best.j],g[best.i]];log(`${me().name} échange la place de ${pad(g[best.i])} et ${pad(g[best.j])}.`);return nextTurn()}})}
+      if(f===1){let best=null;S.offer.forEach((n,k)=>{const b=bestPlace(cols,n);if(b&&(!best||b.s>best.s))best={k,t:b.t,s:b.s}});if(best&&best.s>0)opts.push({f,s:best.s,run:()=>{const n=S.offer.splice(best.k,1)[0];S.hand=n;S.ctx='fx';log(`${me().name} prend ${pad(n)} dans l’offre.`);return place(best.t)}})}
+      if(f===2)opts.push({f,s:1,run:()=>{S.hand=S.deck.pop();S.ctx='fx';S.phase='e2';log(`Pioche : ${pad(S.hand)}.`);return render()}});
+      if(f===3){const b=bestMove(cols);if(b&&b.s>0)opts.push({f,s:b.s,run:()=>{const n=cols[b.c][b.i];moveInCol(cols,b.c,b.i,b.j);log(`${me().name} déplace ${pad(n)} dans sa colonne.`);return nextTurn()}})}
+      if(f===4){const b=bestDestroy();if(b&&b.s>0)opts.push({f,s:b.s,run:()=>{const x=destroy(b.pi,b.c,b.h);log(`${me().name} détruit ${pad(x)}${b.pi===S.cur?' dans son tableau':' chez '+S.players[b.pi].name}.`);return nextTurn()}})}
     }
     if(!opts.length){log(`${me().name} n’applique pas d’effet.`);return nextTurn()}
     opts.sort((x,y)=>y.s-x.s);log(`${me().name} applique l’effet ${opts[0].f+1}.`);return opts[0].run();
   }
-  // unexpected phase: end turn safely
   nextTurn();
 }
 
 const MSG={
-  setup:()=>`<b>${me().name}</b>, posez votre carte de départ n’importe où dans votre grille.`,
-  choose:()=>`<b>${me().name}</b> : piochez 2 cartes (gardez-en 1), ou prenez directement une carte de l’offre.`,
-  keep:()=>`<b>${me().name}</b> : choisissez la carte à garder, l’autre ira dans l’offre.`,
-  place:()=>`<b>${me().name}</b> : posez ${pad(S.hand)} sur une case en jaune${S.ctx?' (pas d’effet en chaîne)':''}.`,
+  choose:()=>`<b>${me().name}</b> : piochez 2 cartes (gardez-en au plus 1), ou prenez directement une carte de l’offre.`,
+  keep:()=>`<b>${me().name}</b> : gardez au plus une carte, les autres iront dans l’offre.`,
+  place:()=>`<b>${me().name}</b> : posez ${pad(S.hand)} sur une colonne ou dans une nouvelle colonne (cases en jaune)${S.ctx?', sans effet en chaîne':''}.`,
   effect:()=>`<b>${me().name}</b> : vous avez formé un double ! Appliquez un effet ou passez.`,
-  e1:()=>`Effet 1 : choisissez une carte de l’offre à jouer dans votre tableau.`,
-  e2:()=>`Effet 2 : vous avez pioché ${pad(S.hand)}. Posez-la sur une case en jaune, ou mettez-la dans l’offre.`,
-  e3:()=>`Effet 3 : choisissez une carte de l’offre.`,
-  e3place:()=>`Effet 3 : posez ${pad(S.hand)} dans votre tableau (cases en jaune).`,
-  e4a:()=>`Effet 4 : choisissez une carte de votre tableau.`,
-  e4b:()=>`Effet 4 : choisissez la carte de l’offre contre laquelle l’échanger.`,
-  e5a:()=>`Effet 5 : choisissez une première carte de votre tableau.`,
-  e5b:()=>`Effet 5 : choisissez la carte avec laquelle l’échanger.`,
-  over:()=>S.winner!=null?`Partie terminée.`:`Partie terminée.`
+  e1:()=>`Effet 2 : choisissez une carte de l’offre à jouer dans votre tableau.`,
+  e2:()=>`Effet 3 : vous avez pioché ${pad(S.hand)}. Posez-la (cases en jaune), ou mettez-la dans l’offre.`,
+  e3a:()=>`Effet 4 : choisissez la carte à déplacer dans l’une de vos colonnes.`,
+  e3b:()=>`Effet 4 : choisissez sa nouvelle place dans la même colonne (cliquez sur la carte à remplacer).`,
+  e4:()=>`Effet 5 : choisissez la carte à détruire, dans n’importe quel tableau.`,
+  over:()=>`Partie terminée.`
 };
 
 function gridHTML(pi){
-  const pl=S.players[pi],g=pl.grid,cols=goodCols(g),isMe=pi===S.cur;
-  const canPlace=isMe&&['setup','place','e2','e3place'].includes(S.phase);
-  const ok=canPlace?validSlots(g):[];
-  const pickOwn=isMe&&['e4a','e5a','e5b'].includes(S.phase);
-  const bb=bbox(g),h=bb.r1-bb.r0+1,w=bb.c1-bb.c0+1;
-  const rs=h<4?[bb.r0-1,bb.r1+1]:[bb.r0,bb.r1],cs=w<4?[bb.c0-1,bb.c1+1]:[bb.c0,bb.c1];
-  const cells=[];for(let r=Math.max(0,rs[0]);r<=Math.min(N-1,rs[1]);r++)for(let c=Math.max(0,cs[0]);c<=Math.min(N-1,cs[1]);c++)cells.push(r*N+c);
-  const ncol=Math.min(N-1,cs[1])-Math.max(0,cs[0])+1;
-  return `<div class="grid" style="grid-template-columns:repeat(${ncol},max-content)">${cells.map(i=>{const n=g[i];
-    if(n==null){const o=ok.includes(i);return `<div class="slot ${o?'ok':'off'}" ${o?`data-a="slot" data-p="${pi}" data-v="${i}" tabindex="0" role="button" aria-label="Poser ici"`:''}></div>`}
-    const c=(cols.includes(i%N)?'col-ok ':'')+(pickOwn?'pick ':'')+(S.sel===i&&isMe&&['e4b','e5b'].includes(S.phase)?'sel':'');
-    return cardHTML(n,c,pickOwn?`data-a="own" data-p="${pi}" data-v="${i}" tabindex="0" role="button"`:'');
-  }).join('')}</div>`;
+  const pl=S.players[pi],cols=pl.cols,good=goodCols(cols),isMe=pi===S.cur,bonus=bonusPairs(cols);
+  const canPlace=isMe&&['place','e2'].includes(S.phase);
+  const tg=canPlace?targets(cols):[];
+  const pickOwn=isMe&&(S.phase==='e3a'||S.phase==='e3b');
+  const pickAny=S.phase==='e4'&&!me().bot;
+  const side=cols.length<MAXC;
+  const vcols=[...(side?['L']:[]),...cols.map((_,c)=>c),...(side?['R']:[])];
+  let html='';
+  for(let h=MAXH-1;h>=0;h--){
+    for(const vc of vcols){
+      if(vc==='L'||vc==='R'){const o=h===0&&tg.includes(vc);html+=`<div class="slot ${o?'ok':'off'}" ${o?`data-a="slot" data-p="${pi}" data-v="${vc}" tabindex="0" role="button" aria-label="Nouvelle colonne"`:''}></div>`;continue}
+      const col=cols[vc],n=col[h];
+      if(n==null){const o=h===col.length&&tg.includes(vc);html+=`<div class="slot ${o?'ok':'off'}" ${o?`data-a="slot" data-p="${pi}" data-v="${vc}" tabindex="0" role="button" aria-label="Poser sur cette colonne"`:''}></div>`;continue}
+      const clickable=(pickOwn&&(S.phase==='e3a'?col.length>=2:vc===S.sel.c))||pickAny;
+      const cl=(good.includes(vc)?'col-ok ':'')+(clickable?'pick ':'')+(S.sel&&isMe&&S.phase==='e3b'&&S.sel.c===vc&&S.sel.h===h?'sel':'');
+      html+=cardHTML(n,cl,clickable?`data-a="card" data-p="${pi}" data-c="${vc}" data-h="${h}" tabindex="0" role="button"`:'');
+    }
+  }
+  return `<div class="grid" style="grid-template-columns:repeat(${vcols.length},max-content)">${html}</div>${bonus.length?`<div style="font-size:13px;color:var(--ok);margin-top:6px">+${bonus.length} PV bonus (double 00/11 entre deux colonnes croissantes)</div>`:''}`;
 }
 
 function render(){
@@ -363,48 +342,50 @@ function renderUI(){
     </div><div class="home-rules">${rulesHTML()}</div></div>`;
     return;
   }
-  const p=me(),cols=goodCols(p.grid).length;
-  const offerPick=['choose','e1','e3','e4b'].includes(S.phase);
+  const p=me(),pts=score(p.cols);
+  const offerPick=['choose','e1'].includes(S.phase);
   let ctrl='';
   if(S.phase==='choose')ctrl=`<button data-a="draw2" ${S.deck.length?'':'disabled'}>Piocher 2 cartes</button>`;
   if(S.phase==='effect')ctrl=S.fx.map(f=>`<button data-a="fx" data-v="${f}" style="background:${FXC[f]};border-color:${FXC[f]}" ${fxAvail(f)?'':'disabled'}>Effet ${f+1}</button>`).join('')+`<button class="ghost" data-a="skip">Passer</button>`;
   if(S.phase==='e2')ctrl=`<button class="ghost" data-a="tooffer">Mettre dans l’offre</button>`;
-  if(S.phase==='place'&&!validSlots(p.grid).length)ctrl=`<button class="ghost" data-a="tooffer">Tableau plein : mettre dans l’offre</button>`;
+  if(S.phase==='keep')ctrl=`<button class="ghost" data-a="keepnone">Ne rien garder</button>`;
+  if(S.phase==='place'&&!targets(p.cols).length)ctrl=`<button class="ghost" data-a="tooffer">Tableau plein : mettre dans l’offre</button>`;
   const fxHelp=S.phase==='effect'?`<ul class="rules">${S.fx.map(f=>`<li><b>Effet ${f+1}</b> : ${FX[f]}${fxAvail(f)?'':' <i>(impossible maintenant)</i>'}</li>`).join('')}</ul>`:'';
   app.innerHTML=`
-  ${S.phase==='over'?`<div class="win">${S.winner!=null?S.players[S.winner].name+' gagne avec 3 colonnes croissantes !':'Partie bloquée : plus de cartes.'} <button class="ghost" data-a="newsame" style="color:#fff;border-color:#fff;margin-left:12px">Rejouer</button></div>`:''}
+  ${S.phase==='over'?`<div class="win">${S.winner!=null?S.players[S.winner].name+' gagne avec '+score(S.players[S.winner].cols)+' PV !':'Égalité.'} <button class="ghost" data-a="newsame" style="color:#fff;border-color:#fff;margin-left:12px">Rejouer</button></div>`:''}
   <section class="panel"><div class="status">${me().bot&&S.phase!=='over'?`<b>${me().name}</b> réfléchit…`:MSG[S.phase]()}</div>${fxHelp}<div class="row" style="margin-top:10px">${ctrl}</div></section>
   <div class="layout">
     <section class="panel">
-      <div class="pname">${p.name} <small>${cols} colonne${cols>1?'s':''} croissante${cols>1?'s':''} sur 3</small></div>
+      <div class="pname">${p.name} <small>${pts} PV sur 3</small></div>
       ${gridHTML(S.cur)}
     </section>
     <div style="display:grid;gap:20px;align-content:start">
       <section class="panel">
         <div style="float:right;--s:.62;margin:0 0 10px 12px">${aideHTML()}</div>
         <div class="pname">Pioche et offre commune <small>${S.deck.length} carte${S.deck.length>1?'s':''} dans la pioche</small></div>
-        ${S.hand!=null&&S.phase!=='setup'?`<div style="margin-bottom:10px"><div style="font-size:13px;color:var(--mute);margin-bottom:4px">Carte en main</div><div class="drawn">${cardHTML(S.hand)}</div></div>`:''}
-        ${S.phase==='setup'?`<div style="margin-bottom:10px"><div style="font-size:13px;color:var(--mute);margin-bottom:4px">Carte de départ</div><div class="drawn">${cardHTML(S.hand)}</div></div>`:''}
+        ${S.hand!=null?`<div style="margin-bottom:10px"><div style="font-size:13px;color:var(--mute);margin-bottom:4px">Carte en main</div><div class="drawn">${cardHTML(S.hand)}</div></div>`:''}
         ${S.phase==='keep'?`<div style="margin-bottom:10px"><div style="font-size:13px;color:var(--mute);margin-bottom:4px">Cartes piochées</div><div class="drawn">${S.drawn.map((n,k)=>cardHTML(n,'pick',`data-a="keep" data-v="${k}" tabindex="0" role="button"`)).join('')}</div></div>`:''}
         <div style="font-size:13px;color:var(--mute);margin-bottom:4px">Offre commune (${S.offer.length}/4)</div>
         <div class="offer">${S.offer.length?S.offer.map((n,k)=>cardHTML(n,offerPick?'pick':'',offerPick?`data-a="offer" data-v="${k}" tabindex="0" role="button"`:'')).join(''):'<span style="color:var(--mute)">Vide</span>'}</div>
       </section>
-      <section class="panel others">${S.players.map((pl,k)=>k===S.cur?'':`<div><div class="pname">${pl.name} <small>${goodCols(pl.grid).length}/3 colonnes</small></div>${gridHTML(k)}</div>`).join('')}</section>
+      <section class="panel others">${S.players.map((pl,k)=>k===S.cur?'':`<div><div class="pname">${pl.name} <small>${score(pl.cols)} PV sur 3</small></div>${gridHTML(k)}</div>`).join('')}</section>
     </div>
   </div>
   <section class="panel"><details><summary>Journal de la partie</summary><ul class="log">${S.log.map(l=>`<li>${l}</li>`).join('')}</ul></details></section>
   ${rulesHTML()}`;
 }
 
+const RULES=['2 à 5 joueurs · 20 min · 90 cartes de 01 à 98 (sans les doubles) et 1 aide de jeu par joueur.',
+ 'Mise en place : chaque joueur reçoit 1 carte de départ, posée devant lui. 1 carte est placée dans l’offre commune.',
+ 'À votre tour, au choix : piochez 2 cartes, gardez-en au plus 1 et mettez les autres dans l’offre commune ; ou prenez directement une carte de l’offre commune.',
+ 'Dès que l’offre commune compte 4 cartes, elles sont toutes remises sous la pioche.',
+ 'On place les cartes en colonnes, les unes au-dessus des autres : sur une colonne existante, ou dans une nouvelle colonne à gauche ou à droite. Le tableau ne dépasse jamais 4 colonnes de 4 cartes.',
+ 'Deux cartes côte à côte forment une porte et un numéro à leur jonction. Si la carte posée forme un double (00, 11… 99) d’au moins un côté, vous déclenchez le pouvoir du chiffre. Un seul effet par tour, et une carte posée grâce à un effet n’en déclenche pas d’autre.',
+ ...FX.map((f,k)=>`${2*k} ou ${2*k+1} : ${f}`),
+ 'Victoire : chaque colonne terminée (4 cartes) et croissante rapporte 1 PV. Deux colonnes croissantes voisines qui ont un 0 ou un 1 commun (un double 00 ou 11 à leur jonction) rapportent 1 PV bonus. Le premier joueur à 3 PV gagne.'];
 function rulesHTML(){
-  return `<section class="panel"><details><summary>Règles appliquées par cette table</summary><ul class="rules">
-  <li>90 cartes de 01 à 98, sans les doubles. Chaque joueur commence avec 1 carte de départ devant lui, et 1 carte est placée dans l’offre commune.</li>
-  <li>À son tour : piocher 2 cartes, en garder 1 et mettre l’autre dans l’offre commune ; ou prendre directement une carte de l’offre.</li>
-  <li>Dès que l’offre compte 4 cartes, elles repartent toutes sous la pioche.</li>
-  <li>La carte prise se pose à côté d’une carte déjà posée (haut, bas, gauche ou droite). Le tableau s’étend dans la direction de votre choix, sans jamais dépasser 4 × 4 cartes.</li>
-  <li>Deux cartes côte à côte forment une porte et un numéro à leur jonction. Si les deux chiffres sont identiques, c’est un double, qui déclenche l’effet de ce chiffre : 0-1 → effet 1, 2-3 → effet 2, 4-5 → effet 3, 6-7 → effet 4, 8-9 → effet 5. Un seul effet par tour, et une carte posée grâce à un effet n’en déclenche pas d’autre.</li>
-  ${FX.map((f,k)=>`<li><b>Effet ${k+1}</b> : ${f}</li>`).join('')}
-  <li>Une colonne est validée quand elle contient 4 cartes croissantes de haut en bas. Le premier joueur avec 3 colonnes croissantes gagne.</li>
+  return `<section class="panel"><details><summary>Règles appliquées par cette table</summary><ul class="rules">${RULES.map(r=>`<li>${r}</li>`).join('')}
+  <li><i>Lecture choisie ici : une colonne est croissante de bas en haut, dans l’ordre où les cartes sont empilées. Le pouvoir 4 déplace une carte à une autre place dans sa colonne. Le pouvoir 5 peut détruire une carte de n’importe quel tableau.</i></li>
   </ul></details></section>`;
 }
 
@@ -471,8 +452,8 @@ async function makePNP(btn,msg){
     const jsPDF=await loadJsPDF();
     const doc=new jsPDF({unit:'mm',format:'a4'});
     doc.setFont('helvetica','bold');doc.setFontSize(26);doc.setTextColor('#1E4C8F');doc.text('Façades',20,28);
-    doc.setFontSize(11);doc.setTextColor('#555555');doc.setFont('helvetica','normal');doc.text('Print & Play · 2 à 5 joueurs · 20 min · 90 cartes de 56 × 87 mm',20,36);
-    const rules=['Matériel : 90 cartes numérotées de 01 à 98, sans les doubles (pas de 00, 11, 22…).','Mise en place : mélangez les cartes et formez la pioche. Chaque joueur reçoit 1 carte de départ qu’il pose devant lui, et 1 carte est placée face visible dans l’offre commune.','À votre tour, choisissez : piochez 2 cartes, gardez-en 1 et mettez l’autre dans l’offre commune ; ou prenez directement une carte de l’offre commune.','Dès que l’offre commune compte 4 cartes, elles repartent toutes sous la pioche.','Posez la carte prise dans votre tableau, à côté d’une carte déjà posée. Votre tableau peut s’étendre dans toutes les directions, sans jamais dépasser 4 × 4 cartes.','Chaque bord de carte porte une demi-porte et une demi-plaque. Deux cartes côte à côte forment une porte et un numéro de rue. Si les deux chiffres sont identiques (un double : 00, 11… 99), vous déclenchez l’effet de ce chiffre. Un seul effet par tour.','Effets : doubles 00-11 = effet 1, 22-33 = effet 2, 44-55 = effet 3, 66-77 = effet 4, 88-99 = effet 5.',...FX.map((f,i)=>`Effet ${i+1} : ${f}`),'Victoire : le premier joueur qui possède 3 colonnes de 4 cartes croissantes de haut en bas gagne.','Impression : imprimez à 100 % (sans mise à l’échelle) sur A4, puis découpez le long des traits de coupe.'];
+    doc.setFontSize(11);doc.setTextColor('#555555');doc.setFont('helvetica','normal');doc.text('Un jeu de Johannes Goupy & Matthieu Verdier · Print & Play · cartes de 56 × 87 mm',20,36);
+    const rules=[...RULES,'Impression : imprimez à 100 % (sans mise à l’échelle) sur A4, puis découpez le long des traits de coupe.'];
     let y=50;doc.setFontSize(11);doc.setTextColor('#222222');
     for(const r of rules){const lines=doc.splitTextToSize(r,170);doc.text(lines,20,y);y+=lines.length*5.2+3}
     const all=[];for(let i=1;i<=98;i++)if(L(i)!==R(i))all.push(i);
@@ -506,7 +487,7 @@ document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.tar
 $('restart').addEventListener('click',()=>{S=null;render()});
 const hot=window.claude?.hot;
 hot?.snapshot?.(()=>S);
-const start=d=>{if(d&&d.players)S=d;render()};
+const start=d=>{if(d&&d.players&&d.v===2)S=d;render()};
 hot?.ready?hot.ready(start):start(hot?.data??null);
 }
 </script>
